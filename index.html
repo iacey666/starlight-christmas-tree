@@ -2483,7 +2483,7 @@
           }
         `;
 
-        // Background Night Sky Gradient Pass (rendered first into sceneRT)
+        // Background Arctic Aurora Borealis Night Sky Pass (Multi-Layer Flowing Northern Lights!)
         const skyMat = new THREE.ShaderMaterial({
           depthWrite: false,
           depthTest: false,
@@ -2491,6 +2491,10 @@
             uSkyInner: { value: curColors.skyInner },
             uSkyOuter: { value: curColors.skyOuter },
             uAccent: { value: curColors.c0 },
+            uFoliage: { value: curColors.c2 },
+            uIce: { value: curColors.c4 },
+            uAudioMid: { value: 0 },
+            uAudioHigh: { value: 0 },
             uTime: { value: 0 },
             uAspect: { value: width / height }
           },
@@ -2500,24 +2504,66 @@
             uniform vec3 uSkyInner;
             uniform vec3 uSkyOuter;
             uniform vec3 uAccent;
+            uniform vec3 uFoliage;
+            uniform vec3 uIce;
+            uniform float uAudioMid;
+            uniform float uAudioHigh;
             uniform float uTime;
             uniform float uAspect;
 
+            float auroraCurtain(vec2 uv, float t, float yBase, float freq, float phase, float tilt) {
+              float x = uv.x * freq + phase;
+              float wave = sin(x + t * 0.24) * 0.10 + sin(x * 1.85 - t * 0.34 + 1.2) * 0.055 + cos(x * 3.1 + t * 0.18) * 0.024;
+              float dy = uv.y - (yBase + (uv.x - 0.5) * tilt + wave);
+              // Sharp bright luminous bottom border + tall ethereal upward vertical fading rays!
+              float bottomEdge = smoothstep(-0.045, 0.018, dy);
+              float upperFade  = exp(-max(dy, 0.0) * 4.6) * step(-0.05, dy);
+              // Vertical magnetic aurora ray striations shimmering along the curtain
+              float ray1 = 0.52 + 0.48 * sin(uv.x * 26.0 + wave * 18.0 + t * 0.72);
+              float ray2 = 0.58 + 0.42 * sin(uv.x * 54.0 - wave * 24.0 - t * 1.15);
+              float rays = 0.45 + 0.55 * (ray1 * 0.65 + ray2 * 0.35);
+              return bottomEdge * upperFade * rays;
+            }
+
             void main() {
-              vec2 p = vUv - vec2(0.5, 0.48);
+              vec2 p = vUv - vec2(0.5, 0.46);
               p.x *= min(uAspect, 1.45);
               float dist = length(p);
 
-              float grad = smoothstep(0.0, 0.88, dist);
-              vec3 col = mix(uSkyInner, uSkyOuter, pow(max(grad, 0.0001), 0.92));
+              // Deep Arctic midnight polar sky base
+              float grad = smoothstep(0.0, 0.92, dist);
+              vec3 nightBase = mix(uSkyInner * 0.92, uSkyOuter, pow(max(grad, 0.0001), 0.90));
+              // Subtle snowy polar horizon twilight
+              float horizon = (1.0 - smoothstep(0.0, 0.34, vUv.y));
+              vec3 col = nightBase + vec3(0.025, 0.055, 0.095) * horizon;
 
-              // Subtle warm celestial aura behind the tree
-              float nebula = exp(-dist * dist * 5.2) * (0.09 + 0.015 * sin(uTime * 0.55));
+              // 3 Layered Sweeping Northern Lights Aurora Borealis Ribbons Across the Upper Sky!
+              float t = uTime;
+              float c1 = auroraCurtain(vUv, t, 0.56, 3.6, 0.4,  0.16);
+              float c2 = auroraCurtain(vUv, t * 1.18, 0.67, 4.8, 2.3, -0.14);
+              float c3 = auroraCurtain(vUv, t * 0.85, 0.46, 2.9, 4.7,  0.09);
+
+              // Authentic Aurora Vertical Color Spectrum: Luminous Emerald-Mint Base -> Polar Cyan -> Violet-Magenta Crown
+              float hGrad = smoothstep(0.42, 0.92, vUv.y);
+              vec3 aurEmerald = mix(vec3(0.08, 0.92, 0.58), uFoliage * 1.45, 0.25);
+              vec3 aurCyan    = mix(vec3(0.14, 0.84, 0.96), uIce * 1.15, 0.35);
+              vec3 aurViolet  = vec3(0.58, 0.24, 0.92);
+              vec3 aurRose    = vec3(0.86, 0.28, 0.68);
+
+              vec3 ribbonCol1 = mix(aurEmerald, mix(aurCyan, aurViolet, smoothstep(0.35, 0.88, hGrad)), hGrad * 0.85);
+              vec3 ribbonCol2 = mix(aurCyan, mix(aurViolet, aurRose, 0.45), smoothstep(0.25, 0.95, hGrad));
+              vec3 ribbonCol3 = mix(aurEmerald * 0.85, uAccent * 0.72, 0.32);
+
+              float musicLift = 1.0 + uAudioMid * 0.22 + uAudioHigh * 0.16;
+              // Soft side & zenith vignette so aurora frames the Christmas tree gracefully
+              float skyWindow = smoothstep(0.24, 0.48, vUv.y) * (1.0 - smoothstep(0.88, 1.04, vUv.y));
+              vec3 auroraTotal = (ribbonCol1 * c1 * 0.42 + ribbonCol2 * c2 * 0.34 + ribbonCol3 * c3 * 0.24) * skyWindow * musicLift;
+
+              col += auroraTotal;
+
+              // Delicate warm celestial reflection near the tree base
+              float nebula = exp(-dist * dist * 5.8) * (0.055 + 0.012 * sin(uTime * 0.55));
               col += uAccent * nebula;
-
-              // Subtle vertical horizon depth
-              float lowerDepth = 1.0 - smoothstep(0.0, 0.35, vUv.y);
-              col += uSkyInner * lowerDepth * 0.14;
 
               gl_FragColor = vec4(col, 1.0);
             }
@@ -2625,6 +2671,7 @@
           time: 0,
           waitingForName: true,
           introActive: true,
+          introFireworksFired: false,
           introTime: 0.0,
           introDuration: 8.6,
           morphLinear: 0.0,
@@ -2932,6 +2979,203 @@
         pineCoreMesh.renderOrder = 0;
         treeGroup.add(pineCoreMesh);
 
+        // ---- Pass 4.0c: 380 Photorealistic 3D Sculpted Overlapping Snow-Dusted Pine Bough Fronds! ----
+        function createPineBoughGeo() {
+          // Sculpted arched evergreen bough fan (length 0 -> 1 along +Z, serrated pine-frond edges, gentle droop & tip lift)
+          const segs = 9;
+          const positions = [];
+          const uvs = [];
+          const indices = [];
+
+          for (let i = 0; i <= segs; i++) {
+            const t = i / segs; // 0 = trunk attachment, 1 = outer tip
+            const z = t * 1.0;
+            // Graceful natural conifer droop with subtle upturned tip
+            const ySpine = -0.22 * Math.sin(t * Math.PI * 0.88) + 0.06 * t * t;
+            // Serrated organic pine frond width (widest in mid-bough, scalloped needle clusters)
+            const envW = Math.sin(Math.pow(t, 0.65) * Math.PI) * 0.34 + (1.0 - t) * 0.08;
+            const serrate = 0.80 + 0.24 * (i % 2 === 0 ? 1.0 : 0.38);
+            const halfW = envW * serrate;
+            const archY = 0.055 * (1.0 - t * 0.65);
+
+            // 3 vertices per cross-section: left needle edge, raised center spine, right needle edge
+            positions.push(-halfW, ySpine - archY * 0.7, z);
+            positions.push(0.0,    ySpine + archY,       z);
+            positions.push( halfW, ySpine - archY * 0.7, z);
+
+            uvs.push(0.0, t,  0.5, t,  1.0, t);
+          }
+
+          for (let i = 0; i < segs; i++) {
+            const row = i * 3;
+            const nxt = (i + 1) * 3;
+            // Left frond half
+            indices.push(row, nxt, row + 1,  row + 1, nxt, nxt + 1);
+            // Right frond half
+            indices.push(row + 1, nxt + 1, row + 2,  row + 2, nxt + 1, nxt + 2);
+          }
+
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+          geo.setIndex(indices);
+          geo.computeVertexNormals();
+          return geo;
+        }
+
+        const pineBoughCount = isMobile ? 220 : 380;
+        const pineBoughGeo = createPineBoughGeo();
+        const pineBoughHAttr = new Float32Array(pineBoughCount);
+        const pineBoughSeedAttr = new Float32Array(pineBoughCount);
+
+        const pineBoughMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthTest: true,
+          depthWrite: true,
+          side: THREE.DoubleSide,
+          blending: THREE.NormalBlending,
+          uniforms: {
+            uTime: { value: 0 },
+            uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
+            uLightWave: { value: -2.0 },
+            uAudioBass: { value: 0 },
+            uFoliage: { value: curColors.c2 },
+            uGold: { value: curColors.c0 }
+          },
+          vertexShader: `
+            attribute float aBoughH;
+            attribute float aBoughSeed;
+            varying vec3 vWorldNormal;
+            varying vec3 vWorldPos;
+            varying vec2 vUv;
+            varying float vBoughH;
+            varying float vSeed;
+            uniform float uTime;
+            uniform float uMorph;
+            uniform float uRevealH;
+            uniform float uAudioBass;
+
+            void main() {
+              vUv = uv;
+              vBoughH = aBoughH;
+              vSeed = aBoughSeed;
+
+              float rev = smoothstep(aBoughH - 0.07, aBoughH + 0.05, uRevealH);
+              float mScale = smoothstep(0.32, 0.94, uMorph) * rev;
+
+              vec3 localPos = position;
+              // Gentle winter breeze + musical bass breath flexing the outer bough tips!
+              float tipFlex = uv.y * uv.y;
+              localPos.y += (sin(uTime * 1.15 + aBoughSeed * 6.283) * 0.032 + uAudioBass * 0.055) * tipFlex;
+              localPos *= mScale;
+
+              vec4 worldPos = modelMatrix * instanceMatrix * vec4(localPos, 1.0);
+              vWorldPos = worldPos.xyz;
+              vWorldNormal = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * worldPos;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vWorldNormal;
+            varying vec3 vWorldPos;
+            varying vec2 vUv;
+            varying float vBoughH;
+            varying float vSeed;
+            uniform float uMorph;
+            uniform float uRevealH;
+            uniform float uLightWave;
+            uniform vec3 uFoliage;
+            uniform vec3 uGold;
+
+            void main() {
+              float rev = smoothstep(vBoughH - 0.06, vBoughH + 0.04, uRevealH);
+              float appear = smoothstep(0.36, 0.92, uMorph) * rev;
+              if (appear < 0.02) discard;
+
+              // Feathered natural pine-needle silhouette cutout along frond edges!
+              float edgeDist = abs(vUv.x - 0.5) * 2.0;
+              float needleFringe = 0.5 + 0.5 * sin(vUv.y * 54.0 - edgeDist * 28.0 + vSeed * 12.0);
+              if (edgeDist > 0.72 + needleFringe * 0.28) discard;
+
+              vec3 N = normalize(vWorldNormal);
+              if (!gl_FrontFacing) N = -N;
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              vec3 L1 = normalize(vec3(-5.0, 10.0, 7.0) - vWorldPos); // Cool Aurora/Moon top key
+              vec3 L2 = normalize(vec3(5.5, 3.0, 8.5) - vWorldPos);   // Warm festive fill
+              vec3 LInner = normalize(vec3(0.0, vWorldPos.y + 0.4, 0.0) - vWorldPos);
+
+              float d1 = max(dot(N, L1), 0.0);
+              float d2 = max(dot(N, L2), 0.0);
+              float dIn = max(dot(N, LInner), 0.0);
+
+              // Deep, tactile realistic Nordmann-fir pine green (dark inner crevices -> lush spruce outer tips!)
+              float needleTex = 0.76 + 0.24 * needleFringe;
+              vec3 deepSpruce = uFoliage * vec3(0.11, 0.16, 0.13);
+              vec3 richSpruce = uFoliage * vec3(0.46, 0.74, 0.52);
+              vec3 tipSpruce  = uFoliage * vec3(0.72, 0.96, 0.68);
+              vec3 basePine = mix(deepSpruce, richSpruce, clamp((0.20 + 0.55 * d1 + 0.35 * d2) * (0.35 + 0.65 * vUv.y) * needleTex, 0.0, 1.0));
+              basePine = mix(basePine, tipSpruce, smoothstep(0.62, 1.0, vUv.y) * d1 * 0.42);
+
+              // Powdery Winter Snow Resting Naturally on Top Surfaces & Outer Tips of Each Pine Bough!
+              float snowTop = smoothstep(0.28, 0.78, N.y) * smoothstep(0.28, 0.88, vUv.y);
+              float snowClump = smoothstep(0.26, 0.76, 0.5 + 0.5 * sin(vUv.y * 19.0 + vSeed * 17.0) * cos(vUv.x * 14.0 - vSeed * 9.0));
+              vec3 snowCol = vec3(0.84, 0.91, 0.99) * (0.62 + 0.38 * d1);
+              vec3 col = mix(basePine, snowCol, snowTop * snowClump * 0.58);
+
+              // Subtle warm tungsten fairy-light subsurface bounce on undersides + creation frontier glow!
+              float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.6);
+              float wd = (vBoughH - uLightWave) * 7.0;
+              float waveGlow = exp(-(wd * wd)) * 0.42;
+              float bd = (vBoughH - uRevealH) * 14.0;
+              float birthEdge = exp(-(bd * bd)) * step(uRevealH, 1.15) * 0.65;
+
+              col += uGold * (0.07 * dIn + 0.06 * fres + waveGlow + birthEdge);
+              gl_FragColor = vec4(col, appear);
+            }
+          `
+        });
+
+        const pineBoughInstMesh = new THREE.InstancedMesh(pineBoughGeo, pineBoughMat, pineBoughCount);
+        pineBoughInstMesh.renderOrder = 1;
+        {
+          const bPos = new THREE.Vector3();
+          const bQuat = new THREE.Quaternion();
+          const bEuler = new THREE.Euler();
+          const bScale = new THREE.Vector3();
+          const bMat4 = new THREE.Matrix4();
+
+          for (let i = 0; i < pineBoughCount; i++) {
+            // Start cleanly above the gift boxes & trunk base so no lowest branch ever clips through the snow floor
+            const h = 0.08 + Math.pow(i / pineBoughCount, 0.84) * 0.89;
+            const ang = i * GOLDEN_ANGLE * 1.0 + (Math.random() - 0.5) * 0.32;
+            const maxR = sampleTierEnvelope(h, ang);
+            const boughLen = Math.max(0.28, maxR * (0.82 + Math.random() * 0.18));
+            const boughWid = (0.76 + Math.random() * 0.40) * (1.12 - h * 0.55);
+
+            const y = TREE_BASE_Y + h * TREE_HEIGHT + 0.14;
+            const startR = 0.08 * (1.0 - h * 0.7);
+            bPos.set(Math.cos(ang) * startR, y, Math.sin(ang) * startR);
+
+            // Radiate outward along ang (+Z local points along radial direction), drooping gracefully at bottom & perking up at crown!
+            const yaw = Math.atan2(Math.cos(ang), Math.sin(ang));
+            const pitch = 0.22 * (1.0 - h * 1.15) + (Math.random() - 0.5) * 0.12;
+            const roll = (Math.random() - 0.5) * 0.28;
+            bEuler.set(pitch, yaw, roll, 'YXZ');
+            bQuat.setFromEuler(bEuler);
+            bScale.set(boughWid, 1.0, boughLen);
+
+            bMat4.compose(bPos, bQuat, bScale);
+            pineBoughInstMesh.setMatrixAt(i, bMat4);
+            pineBoughHAttr[i] = h;
+            pineBoughSeedAttr[i] = Math.random();
+          }
+          pineBoughGeo.setAttribute('aBoughH', new THREE.InstancedBufferAttribute(pineBoughHAttr, 1));
+          pineBoughGeo.setAttribute('aBoughSeed', new THREE.InstancedBufferAttribute(pineBoughSeedAttr, 1));
+          pineBoughInstMesh.instanceMatrix.needsUpdate = true;
+        }
+        treeGroup.add(pineBoughInstMesh);
+
         // ---- Pass 4A: Lush Plush Pine Foliage & Slender Trunk (24,000 Dense Velvety Needles) ----
         const foliageCount = isMobile ? 12500 : 24000;
         const trunkCount = isMobile ? 220 : 380;
@@ -3086,16 +3330,16 @@
               vec4 mv = modelViewMatrix * vec4(pos, 1.0);
               float dist = max(-mv.z, 1.0);
 
-              // Rich natural Norway-spruce emerald pine needles + frosty snow-dusted tips & warm fairy-light bounce
-              vec3 trunkCol = vec3(0.24, 0.14, 0.08) * aMeta.x;
-              vec3 pineDark = uFoliage * 0.16;
-              vec3 pineMid = uFoliage * mix(vec3(0.78, 1.02, 0.86), vec3(1.06, 1.02, 0.78), aMeta.z * 0.5 + 0.5);
+              // Deep authentic dark Norway-spruce emerald needles (high contrast behind warm pinpoint fairy lights!)
+              vec3 trunkCol = vec3(0.22, 0.12, 0.07) * aMeta.x;
+              vec3 pineDark = uFoliage * 0.10;
+              vec3 pineMid = uFoliage * mix(vec3(0.46, 0.72, 0.52), vec3(0.68, 0.74, 0.48), aMeta.z * 0.5 + 0.5);
               vec3 pineCol = mix(pineDark, pineMid, clamp(aMeta.x, 0.0, 1.0));
               float shimmer = 0.5 + 0.5 * sin(uTime * aRandom.y + aRandom.x);
-              // Subtle wintry snow-frost dusting on outer upper needle tufts
-              float frostAmt = clamp(aMeta.y * 0.55 * smoothstep(0.15, 0.95, aMeta.z * 0.5 + 0.5), 0.0, 0.42);
-              pineCol = mix(pineCol, vec3(0.84, 0.91, 0.99), frostAmt);
-              pineCol = mix(pineCol, uGold * 1.08, clamp(aMeta.y * (0.24 + 0.22 * shimmer), 0.0, 0.46));
+              // Natural frosty winter snow-dusted outer pine needle tips
+              float frostAmt = clamp(aMeta.y * 0.48 * smoothstep(0.18, 0.95, aMeta.z * 0.5 + 0.5), 0.0, 0.38);
+              pineCol = mix(pineCol, vec3(0.80, 0.89, 0.98), frostAmt);
+              pineCol = mix(pineCol, uGold * 0.88, clamp(aMeta.y * (0.16 + 0.14 * shimmer), 0.0, 0.30));
 
               float hNorm = clamp((position.y + 3.15) / 8.25, 0.0, 1.0);
               float revMask = smoothstep(hNorm - 0.08, hNorm + 0.04, uRevealH);
@@ -3404,11 +3648,11 @@
               float musicFlash = uAudioBass * 0.26 + uAudioMid * musicBand * 0.46 + uAudioHigh * (0.45 + 0.55 * tw2) * 0.46;
 
               vec3 baseCol = getGroupColor(aColorGroup);
-              vColor = baseCol * (0.92 + 0.65 * vTwinkle + waveFlash + birthFlash + musicFlash);
-              vAlpha = mix(0.65, 0.94, eased) * (0.50 + 0.50 * tw1) * revMask;
+              vColor = baseCol * (0.78 + 0.52 * vTwinkle + waveFlash + birthFlash + musicFlash);
+              vAlpha = mix(0.60, 0.86, eased) * (0.44 + 0.56 * tw1) * revMask;
 
-              float sizeScale = aSize * (0.86 + 0.34 * min(vTwinkle, 1.2) + (waveFlash + birthFlash) * 0.42 + uAudioBass * 0.36 + uAudioHigh * 0.44 * tw1) * mix(1.18, 1.0, eased);
-              gl_PointSize = revMask < 0.005 ? 0.0 : clamp(sizeScale * uPixelRatio * (46.0 / dist), 1.6, 26.0 * uPixelRatio);
+              float sizeScale = aSize * (0.70 + 0.28 * min(vTwinkle, 1.2) + (waveFlash + birthFlash) * 0.35 + uAudioBass * 0.28 + uAudioHigh * 0.34 * tw1) * mix(1.18, 0.88, eased);
+              gl_PointSize = revMask < 0.005 ? 0.0 : clamp(sizeScale * uPixelRatio * (42.0 / dist), 1.4, 17.5 * uPixelRatio);
               gl_Position = projectionMatrix * mvPosition;
             }
           `,
@@ -3839,10 +4083,10 @@
               float sheenWave = 0.5 + 0.5 * sin(vUv.x * 38.0 - uTime * 2.4);
               float spec = (0.35 + 0.65 * ndv) + fresnel * 0.55;
 
-              vec3 velvetCol = uSilkColor * (0.48 + 0.58 * spec);
-              vec3 trimCol = mix(uGoldTrim, uLightColor, 0.25 + 0.45 * sheenWave) * (1.1 + 0.45 * fresnel);
+              vec3 velvetCol = uSilkColor * (0.34 + 0.54 * spec);
+              vec3 trimCol = mix(uGoldTrim, uLightColor, 0.22 + 0.42 * sheenWave) * (1.05 + 0.42 * fresnel);
               vec3 col = mix(velvetCol, trimCol, clamp(goldEdge + finePinStripe, 0.0, 1.0));
-              col += uGoldTrim * sheenWave * 0.16;
+              col += uGoldTrim * sheenWave * 0.14;
 
               float alpha = (0.86 + 0.12 * goldEdge) * unfurl * endFade * smoothstep(0.28, 0.82, uMorph);
               gl_FragColor = vec4(col, alpha);
@@ -6548,38 +6792,66 @@
           fwContinuousTimer = 1.35;
         }
 
+        // Launch a Grand 8-Shell Victory Fireworks Finale Across the Aurora Sky After Intro Completes!
+        function triggerIntroFinaleFireworks() {
+          const finaleSlots = [
+            { delay: 0.02, x: -6.8, y: 5.4, z: -4.8 },
+            { delay: 0.16, x:  7.0, y: 5.6, z: -4.5 },
+            { delay: 0.34, x: -9.0, y: 3.4, z: -3.2 },
+            { delay: 0.52, x:  9.2, y: 3.8, z: -3.0 },
+            { delay: 0.74, x: -3.6, y: 6.8, z: -6.4 },
+            { delay: 0.96, x:  4.0, y: 6.6, z: -6.2 },
+            { delay: 1.24, x: -7.8, y: 4.8, z: -5.2 },
+            { delay: 1.52, x:  7.6, y: 5.1, z: -5.0 }
+          ];
+          for (let i = 0; i < finaleSlots.length; i++) {
+            fwPendingDelays.push({
+              timer: finaleSlots[i].delay,
+              pos: { x: finaleSlots[i].x, y: finaleSlots[i].y, z: finaleSlots[i].z }
+            });
+          }
+          fwContinuousTimer = 2.4;
+        }
+
         function updateFireworksSystem(dt, openEase, aBass) {
           fwMat.uniforms.uTime.value = state.time;
 
-          // 1. Drain Opening Salvo Queue
-          if (openEase > 0.05) {
-            for (let i = fwPendingDelays.length - 1; i >= 0; i--) {
-              fwPendingDelays[i].timer -= dt;
-              if (fwPendingDelays[i].timer <= 0) {
-                launchFireworkRocket(fwPendingDelays[i].pos);
-                fwPendingDelays.splice(i, 1);
-              }
+          // 1. Drain Salvo Queue (works for BOTH Post-Intro Finale over the tree AND Opening the tree!)
+          for (let i = fwPendingDelays.length - 1; i >= 0; i--) {
+            fwPendingDelays[i].timer -= dt;
+            if (fwPendingDelays[i].timer <= 0) {
+              launchFireworkRocket(fwPendingDelays[i].pos);
+              fwPendingDelays.splice(i, 1);
             }
-          } else {
-            fwPendingDelays.length = 0;
           }
 
-          // 2. Continuous Festive Fireworks While Tree Stays Opened (+ Music-Beat Synchronized Bursts!)
+          // 2. Continuous Festive Fireworks:
+          //    - Opened Tree (openEase > 0.35): Grand non-stop rapid barrage + bass-drop bursts!
+          //    - Assembled Tree (after intro): Graceful periodic Aurora sky fireworks flanking the tree!
           fwBeatCooldown = Math.max(0.0, fwBeatCooldown - dt);
           if (openEase > 0.35) {
             fwContinuousTimer -= dt;
             if (fwContinuousTimer <= 0) {
               launchFireworkRocket(null);
-              // 45% chance of an instant festive double-burst pair!
               if (Math.random() < 0.45) {
                 fwPendingDelays.push({ timer: 0.18, pos: null });
               }
               fwContinuousTimer = isMobile ? (0.95 + Math.random() * 0.75) : (0.58 + Math.random() * 0.58);
             }
-            // Extra firework trigger on strong music bass drops!
             if (aBass > 0.62 && fwBeatCooldown <= 0 && fwRockets.length < 5) {
               launchFireworkRocket(null);
               fwBeatCooldown = 1.35;
+            }
+          } else if (state.openingDone && !state.introActive && !state.waitingForName) {
+            fwContinuousTimer -= dt;
+            if (fwContinuousTimer <= 0) {
+              const side = Math.random() < 0.5 ? -1 : 1;
+              launchFireworkRocket({
+                x: side * (5.2 + Math.random() * 4.8),
+                y: 2.8 + Math.random() * 4.4,
+                z: -3.2 - Math.random() * 4.5
+              });
+              fwContinuousTimer = isMobile ? (3.2 + Math.random() * 2.0) : (2.1 + Math.random() * 1.6);
             }
           }
 
@@ -7279,6 +7551,8 @@
         function replayIntro() {
           state.waitingForName = false;
           state.introActive = true;
+          state.introFireworksFired = false;
+          fwPendingDelays.length = 0;
           state.introTime = 0.0;
           state.morphLinear = 0.0;
           state.morph = 0.0;
@@ -9679,8 +9953,12 @@
               scanRingMesh.visible = false;
             }
 
-            // 5. ACT 4 (6.15s - 7.65s): 双星汇顶融合 -> 3D 金色五角星点亮 + 极光金波自顶而下！
+            // 5. ACT 4 (6.15s - 7.65s): 双星汇顶融合 -> 3D 金色五角星点亮 + 极光金波 + 庆典烟花齐放！
             introStarReveal = Math.max(0.0, Math.min(1.0, (it - 6.12) / 0.48));
+            if (it >= 6.18 && !state.introFireworksFired) {
+              state.introFireworksFired = true;
+              triggerIntroFinaleFireworks();
+            }
             if (it >= 6.15 && it <= 7.45) {
               const ft = (it - 6.15) / 1.30;
               const crownFlash = Math.sin(Math.min(1.0, ft) * Math.PI) * Math.pow(Math.max(1.0 - ft, 0.0001), 0.5);
@@ -9881,8 +10159,10 @@
             }
           }
 
-          // Update shared shader uniforms (including synchronized uRevealH, uBaseLay & 3-band Audio Rhythm!)
+          // Update shared shader uniforms (including Aurora Borealis Sky, 380 3D Pine Boughs, uRevealH, uBaseLay & 3-band Audio Rhythm!)
           skyMat.uniforms.uTime.value = state.time;
+          skyMat.uniforms.uAudioMid.value = aMid;
+          skyMat.uniforms.uAudioHigh.value = aHigh;
           bgStarMat.uniforms.uTime.value = state.time;
           treeTrunkMat.uniforms.uMorph.value = state.morph;
           treeTrunkMat.uniforms.uRevealH.value = treeRevealH;
@@ -9890,6 +10170,14 @@
           pineCoreMat.uniforms.uMorph.value = state.morph;
           pineCoreMat.uniforms.uRevealH.value = treeRevealH;
           pineCoreMat.uniforms.uLightWave.value = lightWaveH;
+          pineBoughInstMesh.visible = state.morph > 0.34 && treeRevealH > -0.05;
+          if (pineBoughInstMesh.visible) {
+            pineBoughMat.uniforms.uTime.value = state.time;
+            pineBoughMat.uniforms.uMorph.value = state.morph;
+            pineBoughMat.uniforms.uRevealH.value = treeRevealH;
+            pineBoughMat.uniforms.uLightWave.value = lightWaveH;
+            pineBoughMat.uniforms.uAudioBass.value = aBass;
+          }
           folMat.uniforms.uTime.value = state.time;
           folMat.uniforms.uMorph.value = state.morph;
           folMat.uniforms.uRevealH.value = treeRevealH;

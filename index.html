@@ -1677,91 +1677,66 @@
       background: rgba(245, 211, 132, 0.14);
     }
 
-    /* Persistent Top Personalized Name Banner (Always Visible Above Scene After Entering Name) */
+    .brand-badge.name-active {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    /* Persistent Top-Left Large Glowing Stardust Particle Name Display */
     .user-name-banner {
       position: fixed;
-      top: max(70px, calc(env(safe-area-inset-top, 18px) + 52px));
-      left: 50%;
-      transform: translateX(-50%) translateY(-10px) scale(0.95);
-      z-index: 12;
+      top: max(10px, env(safe-area-inset-top, 10px));
+      left: max(14px, env(safe-area-inset-left, 14px));
+      z-index: 15;
       pointer-events: none;
       opacity: 0;
       display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      padding: 6px 18px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, rgba(16, 24, 46, 0.44), rgba(10, 14, 30, 0.34));
-      border: 1px solid rgba(245, 211, 132, 0.34);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34), 0 0 22px rgba(245, 211, 132, 0.18);
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 0;
+      margin: 0;
+      border: none;
+      background: transparent;
       cursor: pointer;
       user-select: none;
-      max-width: min(90vw, 520px);
+      transform: translateY(-8px) scale(0.96);
       transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-                  transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-                  border-color 0.25s ease,
-                  box-shadow 0.25s ease;
+                  transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .user-name-banner.visible {
       opacity: 1;
       pointer-events: auto;
-      transform: translateX(-50%) translateY(0) scale(1);
+      transform: translateY(0) scale(1);
     }
 
-    .user-name-banner:hover {
-      border-color: rgba(255, 234, 174, 0.68);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), 0 0 28px rgba(245, 211, 132, 0.34);
-    }
-
-    body.pure-mode .user-name-banner {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .user-name-star {
-      color: var(--accent);
-      font-size: 12px;
-      text-shadow: 0 0 10px var(--accent-glow);
-      flex-shrink: 0;
-    }
-
-    .user-name-text-wrap {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 6px;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      font-size: 13.5px;
-      letter-spacing: 0.12em;
-      color: rgba(245, 240, 230, 0.84);
-    }
-
-    .user-name-highlight {
-      font-family: 'Cormorant Garamond', 'Noto Serif SC', Georgia, serif;
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      background: linear-gradient(120deg, #fffaf0 0%, #ffe5a0 45%, #f5c663 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      filter: drop-shadow(0 0 10px rgba(245, 211, 132, 0.55));
+    .user-name-particle-canvas {
+      display: block;
+      max-width: min(46vw, 520px);
+      height: auto;
+      filter: drop-shadow(0 0 14px var(--accent-glow));
     }
 
     .user-name-edit-hint {
+      margin-top: -6px;
+      margin-left: 14px;
       font-size: 11px;
-      color: rgba(245, 211, 132, 0.55);
+      letter-spacing: 0.14em;
+      color: rgba(255, 234, 174, 0.72);
+      text-shadow: 0 0 10px rgba(245, 211, 132, 0.45);
       opacity: 0;
-      margin-left: 2px;
-      transition: opacity 0.2s ease;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
     }
 
     .user-name-banner:hover .user-name-edit-hint {
       opacity: 1;
+    }
+
+    body.pure-mode .user-name-edit-hint {
+      opacity: 0 !important;
     }
 
     /* Opening Name Entry Invitation Dialog */
@@ -1916,14 +1891,11 @@
 
     @media (max-width: 640px) {
       .user-name-banner {
-        top: max(66px, calc(env(safe-area-inset-top, 14px) + 50px));
-        padding: 5px 14px;
+        top: max(56px, calc(env(safe-area-inset-top, 12px) + 46px));
+        left: max(10px, env(safe-area-inset-left, 10px));
       }
-      .user-name-text-wrap {
-        font-size: 12px;
-      }
-      .user-name-highlight {
-        font-size: 16px;
+      .user-name-particle-canvas {
+        max-width: 78vw;
       }
     }
   </style>
@@ -2022,16 +1994,10 @@
     </div>
   </div>
 
-  <!-- Persistent Personalized User Name Banner (Always Displayed Above Scene) -->
-  <button class="user-name-banner" id="user-name-banner" type="button" title="点击修改显示的名字">
-    <span class="user-name-star" aria-hidden="true">✦</span>
-    <span class="user-name-text-wrap">
-      <span>致</span>
-      <span class="user-name-highlight" id="user-name-display"></span>
-      <span>的专属星光圣诞</span>
-    </span>
-    <span class="user-name-star" aria-hidden="true">✦</span>
-    <span class="user-name-edit-hint" aria-hidden="true">✎</span>
+  <!-- Persistent Top-Left Large Glowing Stardust Particle Name Display -->
+  <button class="user-name-banner" id="user-name-banner" type="button" title="点击修改左上角粒子名字">
+    <canvas class="user-name-particle-canvas" id="user-name-particle-canvas" width="460" height="118"></canvas>
+    <span class="user-name-edit-hint" aria-hidden="true">✦ 点击修改名字 ✎</span>
   </button>
 
   <!-- Opening Name Entry Invitation Dialog -->
@@ -2039,7 +2005,7 @@
     <div class="name-intro-card">
       <div class="name-intro-emblem" aria-hidden="true">★</div>
       <div class="name-intro-title" id="name-intro-title">写下你的名字</div>
-      <div class="name-intro-sub" id="name-intro-sub">驯鹿与圣诞老人正在星海等候，写下名字后将一直为你点亮在画面上方</div>
+      <div class="name-intro-sub" id="name-intro-sub">驯鹿与圣诞老人正在星海等候，写下名字后将以璀璨星光粒子常驻点亮在左上角</div>
       <input
         class="name-intro-input"
         id="intro-name-input"
@@ -7691,15 +7657,239 @@
         btnPureMode.addEventListener('click', () => setPureMode(true));
         btnRestoreUI.addEventListener('click', () => setPureMode(false));
 
-        /* ---- Opening Personalized Name Dialog & Persistent Top Banner ---- */
+        /* ---- Opening Personalized Name Dialog & Top-Left Large Glowing Particle Name Canvas ---- */
         const nameIntroModal = document.getElementById('name-intro-modal');
         const introNameInput = document.getElementById('intro-name-input');
         const btnNameConfirm = document.getElementById('btn-name-confirm');
         const btnNameSkip = document.getElementById('btn-name-skip');
         const userNameBanner = document.getElementById('user-name-banner');
-        const userNameDisplay = document.getElementById('user-name-display');
+        const nameParticleCanvas = document.getElementById('user-name-particle-canvas');
+        const nameParticleCtx = nameParticleCanvas ? nameParticleCanvas.getContext('2d') : null;
+        const brandBadgeEl = document.querySelector('.brand-badge');
         const nameIntroTitleEl = document.getElementById('name-intro-title');
         const nameIntroSubEl = document.getElementById('name-intro-sub');
+
+        // Pre-rendered luminous radial starlight sprites (gold & pearl-white) for crisp 60fps particle text
+        function makeNameGlowSprite(innerHex, midRgba) {
+          const c = document.createElement('canvas');
+          c.width = 28;
+          c.height = 28;
+          const g = c.getContext('2d');
+          const grad = g.createRadialGradient(14, 14, 0, 14, 14, 14);
+          grad.addColorStop(0.0, '#ffffff');
+          grad.addColorStop(0.24, innerHex);
+          grad.addColorStop(0.58, midRgba);
+          grad.addColorStop(1.0, 'rgba(0,0,0,0)');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, 28, 28);
+          return c;
+        }
+        const nameSpriteGold = makeNameGlowSprite('#ffe9a6', 'rgba(245, 198, 92, 0.38)');
+        const nameSpritePearl = makeNameGlowSprite('#ffffff', 'rgba(220, 240, 255, 0.36)');
+        const nameSpriteAccent = makeNameGlowSprite('#ffd1e6', 'rgba(245, 175, 215, 0.34)');
+
+        const nameParticleState = {
+          active: false,
+          text: '',
+          cssW: 460,
+          cssH: 118,
+          dpr: Math.min(window.devicePixelRatio || 1, 2),
+          fontSpec: '700 72px "Cormorant Garamond", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif',
+          particles: [],
+          motes: [],
+          hoverX: -999,
+          hoverY: -999
+        };
+
+        function buildNameParticles(text) {
+          if (!nameParticleCanvas || !nameParticleCtx) return;
+          const clean = (text || '').trim();
+          nameParticleState.text = clean;
+          nameParticleState.particles = [];
+          nameParticleState.motes = [];
+          if (!clean) {
+            nameParticleState.active = false;
+            return;
+          }
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          nameParticleState.dpr = dpr;
+
+          // Choose bold generous font size (large & unmistakable in top-left!)
+          const maxCssW = isMobile ? 340 : 520;
+          let fontSize = isMobile ? 54 : 74;
+          const off = document.createElement('canvas');
+          const octx = off.getContext('2d');
+          const fontFamily = '"Cormorant Garamond", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif';
+
+          let measuredW = 0;
+          while (fontSize >= 32) {
+            octx.font = `700 ${fontSize}px ${fontFamily}`;
+            measuredW = octx.measureText(clean).width;
+            if (measuredW <= maxCssW - 36) break;
+            fontSize -= 4;
+          }
+          const cssW = Math.max(190, Math.min(maxCssW, Math.ceil(measuredW + 44)));
+          const cssH = Math.ceil(fontSize * 1.56);
+          nameParticleState.cssW = cssW;
+          nameParticleState.cssH = cssH;
+          nameParticleState.fontSpec = `700 ${fontSize}px ${fontFamily}`;
+
+          nameParticleCanvas.width = Math.round(cssW * dpr);
+          nameParticleCanvas.height = Math.round(cssH * dpr);
+          nameParticleCanvas.style.width = cssW + 'px';
+          nameParticleCanvas.style.height = cssH + 'px';
+
+          off.width = cssW;
+          off.height = cssH;
+          octx.clearRect(0, 0, cssW, cssH);
+          octx.font = nameParticleState.fontSpec;
+          octx.textAlign = 'left';
+          octx.textBaseline = 'middle';
+          octx.fillStyle = '#ffffff';
+          octx.fillText(clean, 16, cssH * 0.52);
+
+          const imgData = octx.getImageData(0, 0, cssW, cssH).data;
+          const step = fontSize >= 56 ? 2.4 : 2.1;
+          const pts = [];
+          for (let y = 2; y < cssH - 2; y += step) {
+            const iy = Math.round(y);
+            for (let x = 2; x < cssW - 2; x += step) {
+              const ix = Math.round(x);
+              const a = imgData[(iy * cssW + ix) * 4 + 3];
+              if (a > 105) {
+                // Start scattered in golden stardust so the name visibly assembles out of particles!
+                const scatterAng = Math.random() * Math.PI * 2;
+                const scatterDist = 28 + Math.random() * 88;
+                pts.push({
+                  tx: x + (Math.random() - 0.5) * 0.65,
+                  ty: y + (Math.random() - 0.5) * 0.65,
+                  x: x + Math.cos(scatterAng) * scatterDist,
+                  y: y + Math.sin(scatterAng) * scatterDist,
+                  vx: 0,
+                  vy: 0,
+                  size: (fontSize >= 56 ? 2.4 : 2.0) + Math.random() * 2.1,
+                  phase: Math.random() * Math.PI * 2,
+                  speed: 1.6 + Math.random() * 2.6,
+                  tint: Math.random()
+                });
+              }
+            }
+          }
+
+          // Ambient floating golden stardust motes around the particle name
+          const motes = [];
+          for (let m = 0; m < 34; m++) {
+            motes.push({
+              x: 10 + Math.random() * (cssW - 20),
+              y: 12 + Math.random() * (cssH - 24),
+              vy: -6 - Math.random() * 12,
+              vx: (Math.random() - 0.5) * 6,
+              size: 1.6 + Math.random() * 2.6,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+
+          nameParticleState.particles = pts;
+          nameParticleState.motes = motes;
+          nameParticleState.active = true;
+        }
+
+        function updateAndRenderNameParticles(dt, timeSec, aBass, aHigh) {
+          if (!nameParticleState.active || !nameParticleCtx) return;
+          const ctx = nameParticleCtx;
+          const dpr = nameParticleState.dpr;
+          const cssW = nameParticleState.cssW;
+          const cssH = nameParticleState.cssH;
+
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, cssW, cssH);
+
+          // Whisper-soft glowing silhouette under-aura so every stroke is super crisp & readable
+          ctx.font = nameParticleState.fontSpec;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = activeThemeKey === 'frost'
+            ? `rgba(165, 232, 255, ${(0.12 + aBass * 0.08).toFixed(3)})`
+            : `rgba(255, 218, 128, ${(0.13 + aBass * 0.08).toFixed(3)})`;
+          ctx.fillText(nameParticleState.text, 16, cssH * 0.52);
+
+          ctx.globalCompositeOperation = 'lighter';
+          const pts = nameParticleState.particles;
+          const spring = Math.min(0.24, dt * 7.2);
+          const damping = Math.pow(0.06, dt);
+          const hx = nameParticleState.hoverX;
+          const hy = nameParticleState.hoverY;
+          const beatScale = 1.0 + aBass * 0.34 + aHigh * 0.28;
+
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            // Gentle living starlight micro-shimmer + audio wave ripple across the letters
+            const waveY = Math.sin(timeSec * 3.8 + p.tx * 0.045) * (0.45 + aBass * 2.1);
+            const jitterX = Math.cos(timeSec * p.speed + p.phase) * 0.55;
+            const jitterY = Math.sin(timeSec * p.speed * 0.9 + p.phase) * 0.55 + waveY;
+
+            const destX = p.tx + jitterX;
+            const destY = p.ty + jitterY;
+
+            p.vx = (p.vx + (destX - p.x) * spring * 12.0) * damping;
+            p.vy = (p.vy + (destY - p.y) * spring * 12.0) * damping;
+
+            // Playful hover stardust ripple when cursor brushes across the name!
+            if (hx > -100) {
+              const dx = p.x - hx;
+              const dy = p.y - hy;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < 1800 && dSq > 0.1) {
+                const dist = Math.sqrt(dSq);
+                const push = (1.0 - dist / 42.5) * 6.2;
+                p.vx += (dx / dist) * push;
+                p.vy += (dy / dist) * push;
+              }
+            }
+
+            p.x += p.vx;
+            p.y += p.vy;
+
+            const tw = 0.56 + 0.44 * Math.sin(timeSec * (p.speed * 1.45) + p.phase);
+            const drawSz = p.size * (0.88 + 0.34 * tw) * beatScale * 1.85;
+            const sprite = p.tint < 0.62
+              ? (activeThemeKey === 'frost' ? nameSpritePearl : nameSpriteGold)
+              : (p.tint < 0.88 ? nameSpritePearl : nameSpriteAccent);
+
+            ctx.globalAlpha = Math.min(1.0, (0.58 + 0.42 * tw) + aHigh * 0.22);
+            ctx.drawImage(sprite, p.x - drawSz * 0.5, p.y - drawSz * 0.5, drawSz, drawSz);
+          }
+
+          // Ambient floating golden starlight motes around the particle name
+          const motes = nameParticleState.motes;
+          for (let m = 0; m < motes.length; m++) {
+            const mt = motes[m];
+            mt.y += mt.vy * dt;
+            mt.x += (mt.vx + Math.sin(timeSec * 1.6 + mt.phase) * 5.0) * dt;
+            if (mt.y < 4) {
+              mt.y = cssH - 6;
+              mt.x = 12 + Math.random() * (cssW - 24);
+            }
+            const tw = 0.4 + 0.6 * Math.sin(timeSec * 3.4 + mt.phase);
+            const sz = mt.size * (1.4 + aHigh * 0.6);
+            ctx.globalAlpha = tw * 0.72;
+            ctx.drawImage(nameSpriteGold, mt.x - sz * 0.5, mt.y - sz * 0.5, sz, sz);
+          }
+
+          ctx.restore();
+        }
+
+        userNameBanner.addEventListener('pointermove', (e) => {
+          const rect = nameParticleCanvas.getBoundingClientRect();
+          nameParticleState.hoverX = e.clientX - rect.left;
+          nameParticleState.hoverY = e.clientY - rect.top;
+        });
+        userNameBanner.addEventListener('pointerleave', () => {
+          nameParticleState.hoverX = -999;
+          nameParticleState.hoverY = -999;
+        });
 
         let savedUserName = '';
         let editingExistingName = false;
@@ -7721,11 +7911,13 @@
             else localStorage.removeItem('christmasTree_userName');
           } catch (_) {}
           if (clean) {
-            userNameDisplay.textContent = clean;
+            buildNameParticles(clean);
             userNameBanner.classList.add('visible');
+            if (brandBadgeEl) brandBadgeEl.classList.add('name-active');
           } else {
-            userNameDisplay.textContent = '';
+            buildNameParticles('');
             userNameBanner.classList.remove('visible');
+            if (brandBadgeEl) brandBadgeEl.classList.remove('name-active');
           }
         }
 
@@ -7758,7 +7950,7 @@
         userNameBanner.addEventListener('click', () => {
           editingExistingName = true;
           nameIntroTitleEl.textContent = '修改你的名字';
-          nameIntroSubEl.textContent = '修改后会实时更新在画面上方';
+          nameIntroSubEl.textContent = '修改后会立刻以大号发光粒子重新汇聚在左上角';
           btnNameConfirm.textContent = '保存名字';
           btnNameSkip.textContent = '取消';
           introNameInput.value = savedUserName;
@@ -9830,8 +10022,9 @@
             }
           }
 
-          // Update Grand 3D Christmas Fireworks Show (Opening 7-Shell Salvo + Continuous Festive Bursts!)
+          // Update Grand 3D Christmas Fireworks Show & Top-Left Glowing Stardust Particle Name!
           updateFireworksSystem(dt, openEase, aBass);
+          updateAndRenderNameParticles(dt, state.time, aBass, aHigh);
 
           // Balanced silky bloom driven live by real-time audio bass & sleigh-bell treble!
           const transitionEnergy = Math.sin(state.morph * Math.PI);

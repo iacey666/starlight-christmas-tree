@@ -4177,15 +4177,16 @@
               float sp2 = pow(max(abs(dot(N, H2)), 0.0001), 18.0);
               float fres = pow(max(1.0 - abs(dot(N, V)), 0.0001), 2.2);
 
-              float pulse = 0.97 + 0.03 * sin(uTime * 2.0);
+              float ridgeGlow = exp(-length(vLocalPos.xy) * 1.9);
+              float pulse = 0.96 + 0.04 * sin(uTime * 2.1);
 
-              // Deep sculpted burnished 24K antique-gold facets (kept gracefully below Bloom whiteout!)
-              vec3 deepGold = vec3(0.22, 0.12, 0.02);
-              vec3 richGold = mix(vec3(0.54, 0.37, 0.08), uStarColor * 0.48, 0.30);
-              vec3 brightHighlight = vec3(0.74, 0.58, 0.24);
+              // Balanced warm 24K royal-gold bevel facets (luminous & crisp, neither glaring nor dim!)
+              vec3 deepGold = vec3(0.32, 0.19, 0.03);
+              vec3 richGold = mix(vec3(0.74, 0.54, 0.14), uStarColor * 0.66, 0.34);
+              vec3 brightHighlight = vec3(0.92, 0.78, 0.38);
 
-              vec3 col = mix(deepGold, richGold, clamp(0.18 + 0.58 * d1 + 0.20 * d2, 0.0, 1.0));
-              col += brightHighlight * (sp1 * 0.24 + sp2 * 0.10 + fres * 0.10);
+              vec3 col = mix(deepGold, richGold, clamp(0.24 + 0.56 * d1 + 0.22 * d2, 0.0, 1.0));
+              col += brightHighlight * (sp1 * 0.30 + sp2 * 0.14 + fres * 0.16 + ridgeGlow * 0.06);
               gl_FragColor = vec4(col * pulse, uOpacity);
             }
           `
@@ -4254,23 +4255,23 @@
               float d = length(p);
               if (d > 1.0) discard;
 
-              float pulse = 0.94 + 0.06 * sin(uTime * 1.8) + uIgniteFlash * 0.85;
-              float core = exp(-d * d * 22.0) * (0.05 + uIgniteFlash * 0.65);
-              float corona = exp(-d * d * 5.6) * (0.06 + uIgniteFlash * 0.30) * pulse;
+              float pulse = 0.93 + 0.07 * sin(uTime * 1.9) + uIgniteFlash * 0.90;
+              float core = exp(-d * d * 21.0) * (0.12 + uIgniteFlash * 0.75);
+              float corona = exp(-d * d * 5.4) * (0.12 + uIgniteFlash * 0.36) * pulse;
 
-              // Ultra-delicate warm golden shimmer behind the 5-pointed star
-              float rayV = exp(-abs(p.x) * 46.0) * exp(-abs(p.y) * 3.8) * 0.06;
-              float rayH = exp(-abs(p.y) * 46.0) * exp(-abs(p.x) * 4.0) * 0.05;
+              // Pleasant warm golden shimmer radiating gently behind the 5-pointed star
+              float rayV = exp(-abs(p.x) * 45.0) * exp(-abs(p.y) * 3.6) * 0.11;
+              float rayH = exp(-abs(p.y) * 45.0) * exp(-abs(p.x) * 3.8) * 0.09;
 
               float ang = uTime * 0.14;
               mat2 rot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
               vec2 pr = rot * p;
               float d1 = abs(pr.x + pr.y) * 0.7071;
               float d2 = abs(pr.x - pr.y) * 0.7071;
-              float diag = (exp(-d1 * 40.0) + exp(-d2 * 40.0)) * exp(-d * 6.0) * 0.035;
+              float diag = (exp(-d1 * 39.0) + exp(-d2 * 39.0)) * exp(-d * 5.8) * 0.06;
 
               float intensity = (core + corona + (rayV + rayH + diag) * pulse) * (1.0 - smoothstep(0.22, 1.0, d));
-              vec3 col = mix(uAccent * 0.65, uStarColor * 0.65, clamp(core + 0.45, 0.0, 1.0));
+              vec3 col = mix(uAccent * 0.78, uStarColor * 0.78, clamp(core + 0.45, 0.0, 1.0));
               gl_FragColor = vec4(col, intensity * uOpacity);
             }
           `
@@ -4338,8 +4339,8 @@
             void main() {
               float d = length(gl_PointCoord - 0.5) * 2.0;
               if (d > 1.0) discard;
-              float g = exp(-d * d * 8.5);
-              gl_FragColor = vec4(mix(uStarColor, vec3(0.95, 0.85, 0.58), g * 0.25) * g * 0.26, g * vAlpha * 0.34 * uOpacity);
+              float g = exp(-d * d * 8.0);
+              gl_FragColor = vec4(mix(uStarColor, vec3(1.0, 0.92, 0.72), g * 0.32) * g * 0.42, g * vAlpha * 0.48 * uOpacity);
             }
           `
         });
@@ -10204,7 +10205,7 @@
           satinRibbonMat.uniforms.uRevealH.value = treeRevealH;
           starMeshMat.uniforms.uTime.value = state.time;
           flareMat.uniforms.uTime.value = state.time;
-          flareMat.uniforms.uIgniteFlash.value = Math.max(starIgniteFlash, aBass * 0.03 + aHigh * 0.02);
+          flareMat.uniforms.uIgniteFlash.value = Math.max(starIgniteFlash, aBass * 0.05 + aHigh * 0.04);
           scMat.uniforms.uTime.value = state.time;
           floorMat.uniforms.uTime.value = state.time;
           floorMat.uniforms.uMorph.value = state.morph;

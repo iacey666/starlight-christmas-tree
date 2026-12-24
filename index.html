@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>3D 粒子圣诞树 · Starlight Christmas Tree</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Serif+SC:wght@300;400;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --accent: #f5d384;
@@ -2234,6 +2231,9 @@
        * 1. Resilient Multi-CDN Loader for Three.js + WebGL Capability Check
        * ======================================================================= */
       const THREE_CDNS = [
+        'https://s4.zstatic.net/ajax/libs/three.js/0.147.0/three.min.js',
+        'https://cdn.staticfile.net/three.js/0.147.0/three.min.js',
+        'https://cdn.bootcdn.net/ajax/libs/three.js/0.147.0/three.min.js',
         'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.147.0/three.min.js',
         'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
         'https://unpkg.com/three@0.147.0/build/three.min.js'
@@ -2311,7 +2311,7 @@
             loaderText.textContent = `正在切换备用节点 (${i + 1}/${THREE_CDNS.length})…`;
           }
           try {
-            await loadScript(THREE_CDNS[i], 9000);
+            await loadScript(THREE_CDNS[i], 4500);
             return true;
           } catch (err) {
             console.warn('[CDN Fallback]', err.message);

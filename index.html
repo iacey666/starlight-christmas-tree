@@ -7878,19 +7878,50 @@
           rafId: null,
           busy: false,
           isPinching: false,
-          pinchFrames: 0,
           releaseFrames: 0,
-          openFrames: 0,
-          bothOpenFrames: 0,
-          fistFrames: 0,
+          history: [],          // 7-frame sliding window majority-vote stabilizer
+          lastActionTime: 0,    // cooldown (ms) preventing accidental double-triggers
+          smoothCursorX: null,
+          smoothCursorY: null,
           pinchOpenedLightbox: false,
           nextPhotoCycleIdx: 0,
           prevPalmX: null,
           lastNoPhotoToastTime: 0
         };
 
-        function dist2D(a, b) {
-          return Math.hypot(a.x - b.x, a.y - b.y);
+        function getGestureAspect() {
+          if (gestureVideo.videoWidth > 0 && gestureVideo.videoHeight > 0) {
+            return gestureVideo.videoWidth / gestureVideo.videoHeight;
+          }
+          return 4 / 3;
+        }
+
+        // Aspect-ratio-corrected 3D Euclidean distance (immune to 4:3 / 16:9 webcam stretch & hand tilt!)
+        function dist3D(a, b, asp) {
+          const dx = (a.x - b.x) * asp;
+          const dy = (a.y - b.y);
+          const dz = ((a.z || 0) - (b.z || 0)) * asp * 0.55;
+          return Math.hypot(dx, dy, dz);
+        }
+
+        // Cosine similarity between (b - a) and (c - b) in aspect-corrected 3D space:
+        // ~1.0 = straight finger, < 0.25 = curled/bent finger
+        function jointStraightDot(a, b, c, asp) {
+          const v1x = (b.x - a.x) * asp, v1y = (b.y - a.y), v1z = ((b.z || 0) - (a.z || 0)) * asp * 0.55;
+          const v2x = (c.x - b.x) * asp, v2y = (c.y - b.y), v2z = ((c.z || 0) - (b.z || 0)) * asp * 0.55;
+          const l1 = Math.hypot(v1x, v1y, v1z) || 1e-6;
+          const l2 = Math.hypot(v2x, v2y, v2z) || 1e-6;
+          return (v1x * v2x + v1y * v2y + v1z * v2z) / (l1 * l2);
+        }
+
+        function pushGestureVote(label) {
+          gestureState.history.push(label);
+          if (gestureState.history.length > 7) gestureState.history.shift();
+          let count = 0;
+          for (let i = 0; i < gestureState.history.length; i++) {
+            if (gestureState.history[i] === label) count++;
+          }
+          return count;
         }
 
         function findPhotoForPinch(screenX, screenY) {
@@ -7924,31 +7955,70 @@
         }
 
         function analyzeHand(lm) {
+          const asp = getGestureAspect();
           const wrist = lm[0];
+          const indexMcp = lm[5];
           const middleMcp = lm[9];
-          const handScale = Math.max(0.06, dist2D(wrist, middleMcp));
-          const pinchNorm = dist2D(lm[4], lm[8]) / handScale;
-          const fingerPairs = [
-            [8, 6],
-            [12, 10],
-            [16, 14],
-            [20, 18]
+          const pinkyMcp = lm[17];
+
+          // Robust 3D palm scale combining palm length + palm width (stable across hand rotation & tilt)
+          const palmLen = dist3D(wrist, middleMcp, asp);
+          const palmWid = dist3D(indexMcp, pinkyMcp, asp);
+          const palmScale = Math.max(0.08, (palmLen + palmWid * 0.85) * 0.62);
+
+          // 3D joint-angle & tip-extension analysis for all 4 main fingers: [mcp, pip, tip]
+          const fingerChains = [
+            [5, 6, 8],   // Index
+            [9, 10, 12], // Middle
+            [13, 14, 16],// Ring
+            [17, 18, 20] // Pinky
           ];
+          const extFlags = [false, false, false, false];
           let extendedCount = 0;
-          for (let i = 0; i < fingerPairs.length; i++) {
-            const [tipIdx, pipIdx] = fingerPairs[i];
-            if (dist2D(wrist, lm[tipIdx]) > dist2D(wrist, lm[pipIdx]) * 1.12) {
-              extendedCount++;
-            }
+          let curledCount = 0;
+          let tipToPalmSum = 0;
+
+          for (let i = 0; i < 4; i++) {
+            const [mIdx, pIdx, tIdx] = fingerChains[i];
+            const dot = jointStraightDot(lm[mIdx], lm[pIdx], lm[tIdx], asp);
+            const tipDistW = dist3D(wrist, lm[tIdx], asp);
+            const pipDistW = dist3D(wrist, lm[pIdx], asp);
+            const mcpDistW = dist3D(wrist, lm[mIdx], asp);
+            tipToPalmSum += dist3D(middleMcp, lm[tIdx], asp) / palmScale;
+
+            const isExt = dot > 0.50 && tipDistW > pipDistW * 1.04;
+            const isCur = dot < 0.24 || tipDistW < mcpDistW * 1.15;
+            extFlags[i] = isExt;
+            if (isExt) extendedCount++;
+            if (isCur) curledCount++;
           }
-          const thumbSpread = dist2D(lm[4], lm[17]) / handScale > 0.98;
+
+          const avgTipToPalm = tipToPalmSum * 0.25;
+          const pinchNorm = dist3D(lm[4], lm[8], asp) / palmScale;
+          const thumbSpread = (dist3D(lm[4], indexMcp, asp) / palmScale > 0.44) &&
+                              (dist3D(lm[4], pinkyMcp, asp) / palmScale > 0.94);
+
+          // 1. Fist: all 4 main fingers curled & tucked near palm (works naturally regardless of thumb resting angle!)
+          const isFist = (curledCount >= 4 || (curledCount >= 3 && extendedCount === 0)) && avgTipToPalm < 1.22;
+
+          // 2. Open Palm: all 4 fingers cleanly extended + thumb spread + clearly NOT pinching
+          const isOpenPalm = extendedCount === 4 && thumbSpread && pinchNorm >= 0.40 && !isFist;
+
+          // 3. True Pinch: thumb & index tips touching AND clearly NOT a clenched fist!
+          const otherFingersFree = extFlags[1] || extFlags[2] || extFlags[3] || (dist3D(lm[8], wrist, asp) / palmScale > 1.26);
+          const isPinchEnter = !isFist && otherFingersFree && pinchNorm < 0.30;
+          const isPinchHold  = !isFist && pinchNorm < 0.45;
+
           return {
             lm,
             pinchNorm,
             extendedCount,
+            curledCount,
             thumbSpread,
-            isOpenPalm: extendedCount >= 4 && thumbSpread && pinchNorm >= 0.36,
-            isFist: extendedCount === 0 && !thumbSpread,
+            isOpenPalm,
+            isFist,
+            isPinchEnter,
+            isPinchHold,
             midX: 1.0 - (lm[4].x + lm[8].x) * 0.5,
             midY: (lm[4].y + lm[8].y) * 0.5,
             palmX: 1.0 - middleMcp.x
@@ -7987,14 +8057,16 @@
         function onHandResults(results) {
           if (!gestureState.enabled) return;
           const handsList = (results && results.multiHandLandmarks) ? results.multiHandLandmarks : [];
+          const nowMs = performance.now();
+
           if (handsList.length === 0) {
             gestureCtx.clearRect(0, 0, gestureCanvas.width, gestureCanvas.height);
             handCursorEl.classList.remove('visible', 'pinching');
             gestureStatusEl.textContent = slideshowActive ? '✨ 正在自动循环播放照片' : '✋ 请将手置于镜头前';
             gestureState.prevPalmX = null;
-            gestureState.openFrames = 0;
-            gestureState.bothOpenFrames = 0;
-            gestureState.fistFrames = 0;
+            gestureState.smoothCursorX = null;
+            gestureState.smoothCursorY = null;
+            gestureState.history.length = 0;
             if (gestureState.isPinching) {
               gestureState.releaseFrames++;
               if (gestureState.releaseFrames >= 6) {
@@ -8012,81 +8084,57 @@
 
           // Priority 1: 🙌 Both Palms Open -> Start Automatic Looping Photo Slideshow!
           if (analyzed.length >= 2 && analyzed[0].isOpenPalm && analyzed[1].isOpenPalm) {
-            gestureState.bothOpenFrames++;
-            gestureState.openFrames = 0;
-            gestureState.fistFrames = 0;
-            gestureState.pinchFrames = 0;
+            const votes = pushGestureVote('both_open');
             gestureState.prevPalmX = null;
             handCursorEl.classList.remove('visible', 'pinching');
-            drawHandOverlay(handsList, 'rgba(130, 245, 200, 0.95)');
+            drawHandOverlay(handsList, 'rgba(120, 248, 200, 0.95)');
             gestureStatusEl.textContent = photoParticles.length > 0
               ? '🙌 双掌张开 · 自动循环播放照片'
               : '🙌 双掌张开（请先添加照片）';
 
-            if (gestureState.bothOpenFrames === 4) {
+            if (votes >= 5 && (nowMs - gestureState.lastActionTime) > 700) {
               if (photoParticles.length === 0) {
-                const nowMs = performance.now();
                 if (nowMs - gestureState.lastNoPhotoToastTime > 3500) {
                   gestureState.lastNoPhotoToastTime = nowMs;
                   showToast('🙌 检测到双掌张开，请先点击顶部「添加图片」上传照片即可自动轮播', 3600);
                 }
               } else if (!slideshowActive) {
+                gestureState.lastActionTime = nowMs;
                 gestureState.pinchOpenedLightbox = false;
                 startPhotoSlideshow();
                 showToast(`🙌 双掌张开 · 正在自动循环播放全部 ${photoParticles.length} 张照片（握拳可停止）`, 3200);
               }
             }
             return;
-          } else {
-            gestureState.bothOpenFrames = 0;
           }
 
-          // Priority 2: Single-hand gestures (Pinch to pull photo, Open Palm to scatter tree, Fist to close/stop)
-          const h = analyzed[0];
-          const pinchThresholdEnter = 0.34;
-          const pinchThresholdExit = 0.46;
+          // Select primary hand (prefer any actively pinching or clearly posed hand)
+          const h = analyzed.find((item) => item.isPinchEnter || item.isFist) || analyzed[0];
 
-          const cursorX = Math.max(20, Math.min(width - 20, h.midX * width));
-          const cursorY = Math.max(20, Math.min(height - 20, h.midY * height));
+          // Smooth low-pass filtered hand cursor (eliminates MediaPipe jitter!)
+          const rawCX = Math.max(20, Math.min(width - 20, h.midX * width));
+          const rawCY = Math.max(20, Math.min(height - 20, h.midY * height));
+          if (gestureState.smoothCursorX === null) {
+            gestureState.smoothCursorX = rawCX;
+            gestureState.smoothCursorY = rawCY;
+          } else {
+            gestureState.smoothCursorX += (rawCX - gestureState.smoothCursorX) * 0.38;
+            gestureState.smoothCursorY += (rawCY - gestureState.smoothCursorY) * 0.38;
+          }
+          const cursorX = gestureState.smoothCursorX;
+          const cursorY = gestureState.smoothCursorY;
 
-          handCursorEl.style.transform = `translate3d(${cursorX}px, ${cursorY}px, 0)`;
+          handCursorEl.style.transform = `translate3d(${cursorX.toFixed(1)}px, ${cursorY.toFixed(1)}px, 0)`;
           handCursorEl.classList.add('visible');
 
-          // Pinch hysteresis & trigger: "双指捏住即为取下一张照片"
-          if (!gestureState.isPinching) {
-            if (h.pinchNorm < pinchThresholdEnter) {
-              gestureState.pinchFrames++;
-              if (gestureState.pinchFrames >= 3) {
-                gestureState.isPinching = true;
-                gestureState.releaseFrames = 0;
-                gestureState.openFrames = 0;
-                gestureState.fistFrames = 0;
-
-                if (photoParticles.length === 0) {
-                  const nowMs = performance.now();
-                  if (nowMs - gestureState.lastNoPhotoToastTime > 3500) {
-                    gestureState.lastNoPhotoToastTime = nowMs;
-                    showToast('请先点击顶部「添加图片」上传照片，再用双指捏住取下照片', 3600);
-                  }
-                } else {
-                  stopPhotoSlideshow();
-                  const picked = findPhotoForPinch(cursorX, cursorY);
-                  if (picked) {
-                    openLightboxById(picked.id, false);
-                    gestureState.pinchOpenedLightbox = true;
-                    showToast('🤏 已捏取照片 · 松开双指即可放回', 1800);
-                  }
-                }
-              }
-            } else {
-              gestureState.pinchFrames = 0;
-            }
-          } else {
-            if (h.pinchNorm > pinchThresholdExit) {
+          // Priority 2: Active Pinch Holding / Release (with strict anti-fist guard & hysteresis!)
+          if (gestureState.isPinching) {
+            if (!h.isPinchHold) {
               gestureState.releaseFrames++;
-              if (gestureState.releaseFrames >= 4) {
+              if (gestureState.releaseFrames >= 5) {
                 gestureState.isPinching = false;
-                gestureState.pinchFrames = 0;
+                gestureState.releaseFrames = 0;
+                gestureState.history.length = 0;
                 if (gestureState.pinchOpenedLightbox && !slideshowActive) {
                   gestureState.pinchOpenedLightbox = false;
                   closeLightbox();
@@ -8095,16 +8143,11 @@
             } else {
               gestureState.releaseFrames = 0;
             }
-          }
-
-          handCursorEl.classList.toggle('pinching', gestureState.isPinching);
-          drawHandOverlay(handsList, gestureState.isPinching ? 'rgba(255, 240, 160, 0.96)' : null);
-
-          if (gestureState.isPinching) {
+            handCursorEl.classList.toggle('pinching', gestureState.isPinching);
+            drawHandOverlay(handsList, 'rgba(255, 236, 130, 0.98)');
             gestureStatusEl.textContent = photoParticles.length > 0
               ? '🤏 双指捏住 · 已旋转取出相框（移动手指可轻转视角）'
               : '🤏 双指捏住（请先添加照片）';
-            // While holding a pinched photo, subtle hand movement interactively tilts the 3D gold frame!
             if (lightboxFrame3d && lightboxModal.classList.contains('open')) {
               const tiltY = ((h.midX - 0.5) * 34).toFixed(1);
               const tiltX = ((0.5 - h.midY) * 22).toFixed(1);
@@ -8115,50 +8158,95 @@
             return;
           }
 
-          // Single Open Palm: "单掌张开打开圣诞树"
+          // Classify current frame unambiguously (mutually exclusive: Fist > Pinch > Open Palm > Idle)
+          if (h.isFist) {
+            const votes = pushGestureVote('fist');
+            gestureState.prevPalmX = null;
+            handCursorEl.classList.remove('pinching');
+            drawHandOverlay(handsList, 'rgba(255, 132, 150, 0.95)');
+            gestureStatusEl.textContent = slideshowActive ? '✊ 握拳 · 停止轮播' : '✊ 握拳 · 汇聚成圣诞树';
+            if (votes >= 5 && (nowMs - gestureState.lastActionTime) > 650) {
+              if (slideshowActive) {
+                gestureState.lastActionTime = nowMs;
+                closeLightbox();
+                showToast('✊ 已停止照片自动循环播放', 1800);
+              } else if (!state.isAssembled) {
+                gestureState.lastActionTime = nowMs;
+                setAssembledState(true);
+                showToast('✊ 检测到握拳 · 星尘已汇聚成圣诞树', 2000);
+              }
+            }
+            return;
+          }
+
+          if (h.isPinchEnter) {
+            const votes = pushGestureVote('pinch');
+            gestureState.prevPalmX = null;
+            drawHandOverlay(handsList, 'rgba(255, 236, 130, 0.96)');
+            gestureStatusEl.textContent = '🤏 识别双指捏合中…';
+            if (votes >= 4 && (nowMs - gestureState.lastActionTime) > 550) {
+              gestureState.isPinching = true;
+              gestureState.releaseFrames = 0;
+              gestureState.lastActionTime = nowMs;
+              handCursorEl.classList.add('pinching');
+              if (photoParticles.length === 0) {
+                if (nowMs - gestureState.lastNoPhotoToastTime > 3500) {
+                  gestureState.lastNoPhotoToastTime = nowMs;
+                  showToast('请先点击顶部「添加图片」上传照片，再用双指捏住取下照片', 3600);
+                }
+              } else {
+                stopPhotoSlideshow();
+                const picked = findPhotoForPinch(cursorX, cursorY);
+                if (picked) {
+                  openLightboxById(picked.id, false);
+                  gestureState.pinchOpenedLightbox = true;
+                  showToast('🤏 已捏取照片 · 松开双指即可放回', 1800);
+                }
+              }
+            }
+            return;
+          }
+
           if (h.isOpenPalm) {
-            gestureState.openFrames++;
-            gestureState.fistFrames = 0;
+            // If a second hand is already visible, wait briefly instead of firing single-palm immediately
+            if (analyzed.length >= 2) {
+              pushGestureVote('idle');
+              drawHandOverlay(handsList, 'rgba(135, 224, 255, 0.85)');
+              gestureStatusEl.textContent = '🙌 张开双掌可自动轮播照片';
+              return;
+            }
+            const votes = pushGestureVote('open');
+            handCursorEl.classList.remove('pinching');
+            drawHandOverlay(handsList, 'rgba(135, 224, 255, 0.92)');
             gestureStatusEl.textContent = slideshowActive
               ? '✨ 轮播中（握拳停止）'
               : '🖐️ 单掌张开 · 打开圣诞树';
-            if (gestureState.openFrames === 4 && state.isAssembled && !slideshowActive) {
+            if (votes >= 5 && state.isAssembled && !slideshowActive && (nowMs - gestureState.lastActionTime) > 700) {
+              gestureState.lastActionTime = nowMs;
               setAssembledState(false);
-              showToast('🖐️ 检测到张开手掌 · 圣诞树已绽放散开', 2000);
+              showToast('🖐️ 检测到张开手掌 · 圣诞树已绽放烟花散开', 2200);
             }
             if (!slideshowActive) {
               if (gestureState.prevPalmX !== null) {
                 const dx = h.palmX - gestureState.prevPalmX;
-                if (Math.abs(dx) > 0.003 && Math.abs(dx) < 0.12) {
-                  orbit.targetTheta += dx * 3.8;
+                if (Math.abs(dx) > 0.004 && Math.abs(dx) < 0.11) {
+                  orbit.targetTheta += dx * 3.6;
                   markInteraction();
                 }
               }
               gestureState.prevPalmX = h.palmX;
             }
-          } else if (h.isFist) {
-            // Closed Fist: Stop Slideshow (if playing) & Reassemble Christmas Tree
-            gestureState.fistFrames++;
-            gestureState.openFrames = 0;
-            gestureState.prevPalmX = null;
-            gestureStatusEl.textContent = slideshowActive ? '✊ 握拳 · 停止轮播' : '✊ 握拳 · 汇聚成圣诞树';
-            if (gestureState.fistFrames === 5) {
-              if (slideshowActive) {
-                closeLightbox();
-                showToast('✊ 已停止照片自动循环播放', 1800);
-              } else if (!state.isAssembled) {
-                setAssembledState(true);
-                showToast('✊ 检测到握拳 · 星尘已汇聚成圣诞树', 2000);
-              }
-            }
-          } else {
-            gestureState.openFrames = 0;
-            gestureState.fistFrames = 0;
-            gestureState.prevPalmX = null;
-            gestureStatusEl.textContent = slideshowActive
-              ? '✨ 自动轮播中（握拳可停止）'
-              : '✋ 单掌散开 / 双掌轮播 / 捏合取图';
+            return;
           }
+
+          // Neutral / Transitional Pose
+          pushGestureVote('idle');
+          gestureState.prevPalmX = null;
+          handCursorEl.classList.remove('pinching');
+          drawHandOverlay(handsList, 'rgba(245, 211, 132, 0.65)');
+          gestureStatusEl.textContent = slideshowActive
+            ? '✨ 自动轮播中（握拳可停止）'
+            : '✋ 单掌散开 / 双掌轮播 / 捏合取图';
         }
 
         function stopGestureTracking() {
@@ -8336,8 +8424,8 @@
               hands.setOptions({
                 maxNumHands: 2,
                 modelComplexity: 1,
-                minDetectionConfidence: 0.62,
-                minTrackingConfidence: 0.58
+                minDetectionConfidence: 0.72,
+                minTrackingConfidence: 0.70
               });
               hands.onResults(onHandResults);
               gestureState.hands = hands;

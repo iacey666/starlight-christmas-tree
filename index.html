@@ -2074,14 +2074,20 @@
       <button class="ctrl-btn" id="btn-pop-play-toggle" type="button" style="height: 26px; padding: 0 10px; font-size: 11.5px; border-color: rgba(255,255,255,0.18);">播放</button>
     </div>
     <div class="music-track-list" id="music-track-list">
-      <button class="music-track-btn active" type="button" data-track="silent_night">
-        <span>Silent Night · 平安夜</span><span>八音盒</span>
+      <button class="music-track-btn active" type="button" data-track="carol_of_bells">
+        <span>Carol of the Bells · 钟声律动</span><span>热力推荐</span>
+      </button>
+      <button class="music-track-btn" type="button" data-track="deck_the_halls">
+        <span>Deck the Halls · 圣诞欢歌</span><span>欢快节拍</span>
+      </button>
+      <button class="music-track-btn" type="button" data-track="jingle_bells">
+        <span>Jingle Bells · 雪橇铃律动</span><span>星光鼓点</span>
       </button>
       <button class="music-track-btn" type="button" data-track="merry_christmas">
         <span>We Wish You a Merry Christmas</span><span>华尔兹</span>
       </button>
-      <button class="music-track-btn" type="button" data-track="jingle_bells">
-        <span>Jingle Bells · 铃儿响叮当</span><span>星光铃</span>
+      <button class="music-track-btn" type="button" data-track="silent_night">
+        <span>Silent Night · 平安夜</span><span>八音盒</span>
       </button>
       <button class="music-track-btn" type="button" data-track="custom" id="track-custom-btn" style="display: none;">
         <span id="track-custom-name">本地音乐</span><span>自定义</span>
@@ -2112,7 +2118,7 @@
   <!-- Cinematic Intro Prologue Caption & Skip Button -->
   <div class="intro-caption" id="intro-caption">
     <div class="intro-caption-en">SANTA'S MIDNIGHT RIDE</div>
-    <div class="intro-caption-zh">踏月驰雪 · 驯鹿星轨织圣诞</div>
+    <div class="intro-caption-zh">踏月铺雪 · 双星螺旋织圣诞</div>
   </div>
   <button class="skip-intro-btn" id="btn-skip-intro" type="button">跳过开场</button>
 
@@ -2654,7 +2660,7 @@
           waitingForName: true,
           introActive: true,
           introTime: 0.0,
-          introDuration: 7.4,
+          introDuration: 8.6,
           morphLinear: 0.0,
           morph: 0.0,
           targetMorph: 0.0,
@@ -2770,6 +2776,7 @@
           depthWrite: true,
           uniforms: {
             uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
             uGold: { value: curColors.c0 }
           },
           vertexShader: `
@@ -2794,9 +2801,11 @@
             varying vec3 vWorldPos;
             varying vec2 vUv;
             uniform float uMorph;
+            uniform float uRevealH;
             uniform vec3 uGold;
             void main() {
-              float appear = smoothstep(0.35, 0.88, uMorph);
+              float revMask = smoothstep(vUv.y * 0.24 - 0.05, vUv.y * 0.24 + 0.06, uRevealH);
+              float appear = smoothstep(0.35, 0.88, uMorph) * revMask;
               if (appear < 0.01) discard;
               vec3 N = normalize(vWorldNormal);
               vec3 L1 = normalize(vec3(3.5, 4.0, 6.0) - vWorldPos);
@@ -2874,6 +2883,7 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
             uLightWave: { value: -2.0 },
             uFoliage: { value: curColors.c2 },
             uGold: { value: curColors.c0 }
@@ -2904,12 +2914,14 @@
             varying vec2 vUv;
             uniform float uTime;
             uniform float uMorph;
+            uniform float uRevealH;
             uniform float uLightWave;
             uniform vec3 uFoliage;
             uniform vec3 uGold;
 
             void main() {
-              float appear = smoothstep(0.40, 0.94, uMorph);
+              float revMask = smoothstep(vUv.y - 0.06, vUv.y + 0.04, uRevealH);
+              float appear = smoothstep(0.40, 0.94, uMorph) * revMask;
               if (appear < 0.01) discard;
 
               vec3 N = normalize(vNormalView);
@@ -2937,10 +2949,12 @@
               vec3 frostCol = vec3(0.74, 0.84, 0.96);
               col = mix(col, frostCol, snowSlope * snowPatch * 0.28);
 
-              // Warm cascading gold illumination wave during opening & subtle internal warm bounce
+              // Warm cascading gold illumination wave during opening & glowing twin-star creation frontier!
               float wd = (vUv.y - uLightWave) * 7.0;
               float waveGlow = exp(-(wd * wd)) * 0.45;
-              col += uGold * (0.09 * (1.0 - ndv) * tierAO + waveGlow);
+              float birthD = (vUv.y - uRevealH) * 14.0;
+              float birthEdge = exp(-(birthD * birthD)) * step(uRevealH, 1.15) * 0.72;
+              col += uGold * (0.09 * (1.0 - ndv) * tierAO + waveGlow + birthEdge);
 
               float alpha = 0.93 * rimFeather * appear * smoothstep(0.04, 0.13, vUv.y);
               gl_FragColor = vec4(col, alpha);
@@ -3040,6 +3054,10 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
+            uAudioBass: { value: 0 },
+            uAudioMid: { value: 0 },
+            uAudioHigh: { value: 0 },
             uPixelRatio: { value: pixelRatio },
             uFoliage: { value: curColors.c2 },
             uGold: { value: curColors.c0 }
@@ -3052,6 +3070,10 @@
 
             uniform float uTime;
             uniform float uMorph;
+            uniform float uRevealH;
+            uniform float uAudioBass;
+            uniform float uAudioMid;
+            uniform float uAudioHigh;
             uniform float uLightWave;
             uniform float uPixelRatio;
             uniform vec3 uFoliage;
@@ -3073,11 +3095,20 @@
               scatter.z += sin(ts * 0.72 + aRandom.y) * 0.55;
 
               vec3 formed = position;
+              float hNormPos = clamp((position.y + 3.15) / 8.25, 0.0, 1.0);
               float breeze = sin(uTime * 0.85 + position.y * 0.5 + aRandom.x * 0.3) * 0.018 * (1.0 - aMeta.w);
               formed.x += breeze;
               formed.z += cos(uTime * 0.75 + position.y * 0.45 + aRandom.x) * 0.016 * (1.0 - aMeta.w);
 
+              // Audio-reactive musical breathing & climbing harmonic ripple across pine needles!
+              float musicWave = sin(hNormPos * 10.5 - uTime * 5.8 + aRandom.x * 0.25);
+              float beatExpand = (1.0 + uAudioBass * 0.055 * (1.0 - aMeta.w) + uAudioMid * 0.028 * musicWave * (1.0 - aMeta.w));
+              formed.xz *= beatExpand;
+              formed.y += uAudioBass * 0.065 * (0.2 + hNormPos) * (1.0 - aMeta.w);
+
               vec3 pos = mix(scatter, formed, eased);
+              // Gentle bass breath in scattered galaxy cloud too
+              pos *= (1.0 + (1.0 - eased) * uAudioBass * 0.045);
 
               float swirlStrength = sin(eased * 3.14159265);
               float swirlAngle = swirlStrength * (2.5 + aRandom.z * 1.5);
@@ -3100,12 +3131,19 @@
               pineCol = mix(pineCol, vec3(0.84, 0.91, 0.99), frostAmt);
               pineCol = mix(pineCol, uGold * 1.08, clamp(aMeta.y * (0.24 + 0.22 * shimmer), 0.0, 0.46));
 
-              vColor = mix(pineCol, trunkCol, aMeta.w);
-              vAlpha = mix(0.45, 0.93, eased) * (0.76 + 0.24 * shimmer);
+              float hNorm = clamp((position.y + 3.15) / 8.25, 0.0, 1.0);
+              float revMask = smoothstep(hNorm - 0.08, hNorm + 0.04, uRevealH);
+              float birthD = (hNorm - uRevealH) * 14.0;
+              float birthGlow = exp(-(birthD * birthD)) * step(uRevealH, 1.15);
+              float musicSpark = (0.5 + 0.5 * sin(hNorm * 11.0 - uTime * 6.0)) * uAudioMid * 0.22 + aMeta.y * uAudioHigh * 0.48;
+
+              vColor = mix(pineCol, trunkCol, aMeta.w) + uGold * (birthGlow * 0.65 + musicSpark);
+              vAlpha = mix(0.45, 0.93, eased) * (0.76 + 0.24 * shimmer) * revMask;
               vSpin = aRandom.x;
               vFrost = frostAmt;
 
-              gl_PointSize = clamp(aSize * uPixelRatio * (52.0 / dist), 1.8, 12.6 * uPixelRatio);
+              float audioSize = 1.0 + uAudioBass * 0.14 + uAudioHigh * 0.16 * aMeta.y;
+              gl_PointSize = revMask < 0.005 ? 0.0 : clamp(aSize * audioSize * (0.55 + 0.45 * revMask + birthGlow * 0.35) * uPixelRatio * (52.0 / dist), 1.8, 14.0 * uPixelRatio);
               gl_Position = projectionMatrix * mv;
             }
           `,
@@ -3306,6 +3344,10 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
+            uAudioBass: { value: 0 },
+            uAudioMid: { value: 0 },
+            uAudioHigh: { value: 0 },
             uLightWave: { value: -2.0 },
             uPixelRatio: { value: pixelRatio },
             uC0: { value: curColors.c0 },
@@ -3323,6 +3365,10 @@
 
             uniform float uTime;
             uniform float uMorph;
+            uniform float uRevealH;
+            uniform float uAudioBass;
+            uniform float uAudioMid;
+            uniform float uAudioHigh;
             uniform float uLightWave;
             uniform float uPixelRatio;
             uniform vec3 uC0;
@@ -3354,11 +3400,17 @@
               scatter.z += sin(tSlow * 0.72 + aRandom.y) * 0.58;
 
               vec3 formed = position;
+              float hNormL = clamp((position.y + 3.15) / 8.25, 0.0, 1.0);
               float breeze = sin(uTime * 0.85 + position.y * 0.5 + aRandom.x * 0.3) * 0.018;
               formed.x += breeze;
               formed.z += cos(uTime * 0.75 + position.y * 0.45 + aRandom.x) * 0.016;
+              // Fairy bulbs pulse radially on bass kicks & dance up the tree on melody waves!
+              float eqWave = 0.5 + 0.5 * sin(hNormL * 12.5 - uTime * 6.8 + aRandom.x * 0.3);
+              formed.xz *= (1.0 + uAudioBass * 0.075 + uAudioMid * 0.035 * eqWave);
+              formed.y += (uAudioBass * 0.08 + uAudioHigh * 0.05 * sin(aRandom.x + uTime * 8.0));
 
               vec3 pos = mix(scatter, formed, eased);
+              pos *= (1.0 + (1.0 - eased) * uAudioBass * 0.055);
 
               float swirlStrength = sin(eased * 3.14159265);
               float swirlAngle = swirlStrength * (2.5 + aRandom.z * 1.5);
@@ -3376,15 +3428,21 @@
               vTwinkle = clamp(tw1 * tw1 + glint, 0.0, 1.4);
 
               float hNorm = clamp((position.y + 3.15) / 8.25, 0.0, 1.0);
+              float revMask = smoothstep(hNorm - 0.06, hNorm + 0.05, uRevealH);
+              float birthD = (hNorm - uRevealH) * 14.0;
+              float birthFlash = exp(-(birthD * birthD)) * step(uRevealH, 1.15) * 1.15;
               float wd = (hNorm - uLightWave) * 7.0;
               float waveFlash = exp(-(wd * wd)) * 1.15;
+              // Climbing harmonic glow + sleigh-bell high-frequency sparkle!
+              float musicBand = pow(max(0.5 + 0.5 * sin(hNorm * 12.5 - uTime * 6.8), 0.0001), 2.5);
+              float musicFlash = uAudioBass * 0.26 + uAudioMid * musicBand * 0.46 + uAudioHigh * (0.45 + 0.55 * tw2) * 0.46;
 
               vec3 baseCol = getGroupColor(aColorGroup);
-              vColor = baseCol * (0.92 + 0.65 * vTwinkle + waveFlash);
-              vAlpha = mix(0.65, 0.94, eased) * (0.50 + 0.50 * tw1);
+              vColor = baseCol * (0.92 + 0.65 * vTwinkle + waveFlash + birthFlash + musicFlash);
+              vAlpha = mix(0.65, 0.94, eased) * (0.50 + 0.50 * tw1) * revMask;
 
-              float sizeScale = aSize * (0.86 + 0.34 * min(vTwinkle, 1.2) + waveFlash * 0.42) * mix(1.18, 1.0, eased);
-              gl_PointSize = clamp(sizeScale * uPixelRatio * (46.0 / dist), 1.6, 22.0 * uPixelRatio);
+              float sizeScale = aSize * (0.86 + 0.34 * min(vTwinkle, 1.2) + (waveFlash + birthFlash) * 0.42 + uAudioBass * 0.36 + uAudioHigh * 0.44 * tw1) * mix(1.18, 1.0, eased);
+              gl_PointSize = revMask < 0.005 ? 0.0 : clamp(sizeScale * uPixelRatio * (46.0 / dist), 1.6, 26.0 * uPixelRatio);
               gl_Position = projectionMatrix * mvPosition;
             }
           `,
@@ -3466,6 +3524,9 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
+            uAudioBass: { value: 0 },
+            uAudioHigh: { value: 0 },
             uLightWave: { value: -2.0 },
             uPixelRatio: { value: pixelRatio },
             uC0: { value: curColors.c0 },
@@ -3481,6 +3542,9 @@
 
             uniform float uTime;
             uniform float uMorph;
+            uniform float uRevealH;
+            uniform float uAudioBass;
+            uniform float uAudioHigh;
             uniform float uLightWave;
             uniform float uPixelRatio;
             uniform vec3 uC0;
@@ -3516,8 +3580,11 @@
               else if (aColorGroup > 2.5) col = uC3;
               else if (aColorGroup > 0.5) col = uC1;
 
-              vColor = col * (1.05 + 0.80 * vPulse);
-              gl_PointSize = clamp(aSize * (0.82 + 0.38 * vPulse) * uPixelRatio * (46.0 / dist), 2.2, 26.0 * uPixelRatio);
+              float hNorm = clamp((position.y + 3.15) / 8.25, 0.0, 1.0);
+              float revMask = smoothstep(hNorm - 0.06, hNorm + 0.05, uRevealH);
+              vPulse = clamp(vPulse + uAudioHigh * 0.65, 0.0, 1.5);
+              vColor = col * (1.05 + 0.80 * vPulse + uAudioBass * 0.42) * revMask;
+              gl_PointSize = revMask < 0.005 ? 0.0 : clamp(aSize * (0.82 + 0.38 * vPulse + uAudioBass * 0.35 + uAudioHigh * 0.42) * uPixelRatio * (46.0 / dist), 2.2, 30.0 * uPixelRatio);
               gl_Position = projectionMatrix * mvPosition;
             }
           `,
@@ -3584,6 +3651,10 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
+            uAudioBass: { value: 0 },
+            uAudioMid: { value: 0 },
+            uAudioHigh: { value: 0 },
             uPixelRatio: { value: pixelRatio },
             uRibbonColor: { value: curColors.ribbon },
             uLightColor: { value: curColors.c1 }
@@ -3594,6 +3665,10 @@
 
             uniform float uTime;
             uniform float uMorph;
+            uniform float uRevealH;
+            uniform float uAudioBass;
+            uniform float uAudioMid;
+            uniform float uAudioHigh;
             uniform float uLightWave;
             uniform float uPixelRatio;
             uniform vec3 uRibbonColor;
@@ -3611,9 +3686,10 @@
               float phaseOffset = isSecond * 3.14159265;
               float angle = t * turns * 6.2831853 + phaseOffset - uTime * 0.18;
 
-              float radius = (3.88 * pow(max(1.0 - t, 0.0001), 0.88) + mix(0.36, 0.22, isSecond));
+              float soundWave = sin(t * 18.0 - uTime * 7.2 + isSecond * 3.14) * uAudioMid * 0.22;
+              float radius = (3.88 * pow(max(1.0 - t, 0.0001), 0.88) + mix(0.36, 0.22, isSecond)) * (1.0 + uAudioBass * 0.095) + soundWave;
               float bandSpread = aRibData.z;
-              float y = -3.18 + t * 8.18 + bandSpread * 0.18 * (1.0 - t * 0.42);
+              float y = -3.18 + t * 8.18 + bandSpread * 0.18 * (1.0 - t * 0.42) + soundWave * 0.45;
               float r = radius + bandSpread * 0.12 * (1.0 - t * 0.35);
 
               vec3 spiralPos = vec3(cos(angle) * r, y, sin(angle) * r);
@@ -3642,11 +3718,12 @@
               float edgeFade = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.92, 1.0, t));
               float coreWidthFade = exp(-bandSpread * bandSpread * 1.6);
 
-              vColor = mix(uRibbonColor, uLightColor, 0.18 + 0.42 * tail) * (0.95 + 0.72 * tail);
-              vAlpha = mix(0.32, 0.88, eased) * mix(1.0, edgeFade, eased) * coreWidthFade * (0.36 + 0.64 * tail);
+              float revMask = smoothstep(t - 0.06, t + 0.04, uRevealH);
+              vColor = mix(uRibbonColor, uLightColor, clamp(0.18 + 0.42 * tail + uAudioHigh * 0.45, 0.0, 1.0)) * (0.95 + 0.72 * tail + uAudioMid * 0.45 + uAudioBass * 0.35);
+              vAlpha = mix(0.32, 0.88, eased) * mix(1.0, edgeFade, eased) * coreWidthFade * (0.36 + 0.64 * tail) * revMask;
 
-              float ptSize = (1.05 + pow(max(aRibData.w, 0.0001), 1.5) * 1.85) * (0.80 + 0.52 * tail) * (1.0 - t * 0.18);
-              gl_PointSize = clamp(ptSize * uPixelRatio * (48.0 / dist), 1.3, 16.0 * uPixelRatio);
+              float ptSize = (1.05 + pow(max(aRibData.w, 0.0001), 1.5) * 1.85) * (0.80 + 0.52 * tail + uAudioBass * 0.38 + uAudioHigh * 0.35) * (1.0 - t * 0.18);
+              gl_PointSize = revMask < 0.005 ? 0.0 : clamp(ptSize * uPixelRatio * (48.0 / dist), 1.3, 20.0 * uPixelRatio);
               gl_Position = projectionMatrix * mv;
             }
           `,
@@ -3740,6 +3817,7 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uRevealH: { value: 2.5 },
             uSilkColor: { value: curColors.c3 },
             uGoldTrim: { value: curColors.c0 },
             uLightColor: { value: curColors.c1 }
@@ -3771,14 +3849,15 @@
             varying vec3 vViewDir;
             uniform float uTime;
             uniform float uMorph;
+            uniform float uRevealH;
             uniform vec3 uSilkColor;
             uniform vec3 uGoldTrim;
             uniform vec3 uLightColor;
 
             void main() {
-              // Unfurl ribbon cleanly from bottom to top as tree forms
-              float reveal = smoothstep(0.30, 0.96, uMorph);
-              float unfurl = 1.0 - smoothstep(reveal - 0.12, reveal + 0.02, vUv.x);
+              // Unfurl ribbon cleanly from bottom to top right behind the two rising stars!
+              float reveal = min(smoothstep(0.30, 0.96, uMorph), clamp(uRevealH, 0.0, 1.05));
+              float unfurl = 1.0 - smoothstep(reveal - 0.10, reveal + 0.02, vUv.x);
               float endFade = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.95, 1.0, vUv.x));
               if (unfurl * endFade < 0.01) discard;
 
@@ -4074,6 +4153,8 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uBaseLay: { value: 1.0 },
+            uAudioBass: { value: 0 },
             uShockwave: { value: -1.0 },
             uFloorColor: { value: curColors.floor },
             uLightColor: { value: curColors.c1 }
@@ -4089,6 +4170,8 @@
             varying vec2 vUv;
             uniform float uTime;
             uniform float uMorph;
+            uniform float uBaseLay;
+            uniform float uAudioBass;
             uniform float uShockwave;
             uniform vec3 uFloorColor;
             uniform vec3 uLightColor;
@@ -4098,13 +4181,18 @@
               float r = length(p);
               if (r > 1.0) discard;
 
-              float baseGlow = exp(-r * r * 5.0) * 0.34;
-              float r1d = (r - 0.52) * 16.0;
-              float r2d = (r - 0.68) * 20.0;
-              float ring1 = exp(-(r1d * r1d)) * 0.22;
-              float ring2 = exp(-(r2d * r2d)) * 0.11;
+              // Base-laying radial carpet expansion during opening Act 2
+              float layMask = 1.0 - smoothstep(max(0.001, uBaseLay - 0.12), max(0.02, uBaseLay + 0.06), r);
+              float layEdgeD = (r - uBaseLay) * 18.0;
+              float layWave = exp(-(layEdgeD * layEdgeD)) * step(0.02, uBaseLay) * (1.0 - smoothstep(0.88, 1.02, uBaseLay)) * 0.85;
 
-              // Opening meteor impact expanding golden starlight shockwave
+              float baseGlow = exp(-r * r * 5.0) * (0.36 + uAudioBass * 0.24);
+              float r1d = (r - (0.52 + uAudioBass * 0.07)) * 16.0;
+              float r2d = (r - (0.68 + uAudioBass * 0.11)) * 20.0;
+              float ring1 = exp(-(r1d * r1d)) * (0.24 + uAudioBass * 0.34);
+              float ring2 = exp(-(r2d * r2d)) * (0.12 + uAudioBass * 0.28);
+
+              // Opening expanding golden starlight shockwave
               float swActive = step(0.0, uShockwave) * (1.0 - smoothstep(0.55, 1.0, uShockwave));
               float swd = (r - uShockwave) * 18.0;
               float shockRing = exp(-(swd * swd)) * 0.95 * swActive;
@@ -4113,10 +4201,10 @@
               float shimmer = 0.86 + 0.14 * sin(ang * 6.0 + uTime * 0.55);
 
               float fadeEdge = 1.0 - smoothstep(0.28, 1.0, r);
-              float morphBoost = mix(0.22, 1.0, uMorph);
-              float alpha = (baseGlow + (ring1 + ring2) * shimmer) * fadeEdge * morphBoost + shockRing;
+              float morphBoost = mix(0.22, 1.0, max(uMorph, smoothstep(0.05, 0.85, uBaseLay)));
+              float alpha = (baseGlow + (ring1 + ring2) * shimmer) * fadeEdge * morphBoost * layMask + shockRing + layWave;
 
-              vec3 col = mix(uFloorColor, uLightColor, clamp(exp(-r * r * 8.0) * 0.45 + shockRing * 0.8, 0.0, 1.0));
+              vec3 col = mix(uFloorColor, uLightColor, clamp(exp(-r * r * 8.0) * 0.45 + (shockRing + layWave) * 0.8, 0.0, 1.0));
               gl_FragColor = vec4(col, alpha);
             }
           `
@@ -4156,6 +4244,9 @@
           uniforms: {
             uTime: { value: 0 },
             uMorph: { value: 0 },
+            uBaseLay: { value: 1.0 },
+            uAudioBass: { value: 0 },
+            uAudioHigh: { value: 0 },
             uLightWave: { value: -2.0 },
             uPixelRatio: { value: pixelRatio },
             uC0: { value: curColors.c0 },
@@ -4167,6 +4258,9 @@
             attribute float aType;
             uniform float uTime;
             uniform float uMorph;
+            uniform float uBaseLay;
+            uniform float uAudioBass;
+            uniform float uAudioHigh;
             uniform float uLightWave;
             uniform float uPixelRatio;
             uniform vec3 uC0;
@@ -4177,17 +4271,21 @@
             varying float vAlpha;
 
             void main() {
+              float layMask = 1.0 - smoothstep(max(0.001, uBaseLay - 0.16), max(0.02, uBaseLay + 0.04), aSeed.w);
               vec3 pos = position;
               float a = uTime * aSeed.z * 0.38;
               float cs = cos(a);
               float sn = sin(a);
-              pos.xz = mat2(cs, -sn, sn, cs) * pos.xz;
-              pos.y += sin(uTime * 1.2 + aSeed.y) * 0.04;
-              vColor = mix(uC0, uC1, 0.30 + 0.30 * sin(aSeed.y));
-              vAlpha = (0.30 + 0.50 * (0.5 + 0.5 * sin(uTime * 2.0 + aSeed.y))) * (1.0 - aSeed.w * 0.62) * mix(0.15, 0.92, uMorph);
+              pos.xz = mat2(cs, -sn, sn, cs) * pos.xz * (1.0 + uAudioBass * 0.09);
+              // Ground stardust gently hops in rhythm like a golden audio pedestal!
+              float eqLift = (0.5 + 0.5 * sin(aSeed.w * 12.0 - uTime * 7.0)) * uAudioBass * 0.38 + uAudioHigh * 0.14;
+              pos.y += sin(uTime * 1.2 + aSeed.y) * 0.04 + (1.0 - layMask) * 0.55 + eqLift;
+              vColor = mix(uC0, uC1, clamp(0.30 + 0.30 * sin(aSeed.y) + uAudioHigh * 0.45, 0.0, 1.0)) * (1.0 + uAudioBass * 0.45);
+              float visBoost = mix(0.15, 0.96, max(uMorph, smoothstep(0.04, 0.75, uBaseLay)));
+              vAlpha = (0.34 + 0.52 * (0.5 + 0.5 * sin(uTime * 2.0 + aSeed.y))) * (1.0 - aSeed.w * 0.55) * visBoost * layMask;
 
               vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-              gl_PointSize = clamp(aSeed.x * uPixelRatio * (44.0 / max(-mv.z, 1.0)), 1.2, 12.0 * uPixelRatio);
+              gl_PointSize = layMask < 0.005 ? 0.0 : clamp(aSeed.x * (1.0 + uAudioBass * 0.42 + uAudioHigh * 0.32) * uPixelRatio * (46.0 / max(-mv.z, 1.0)), 1.2, 16.0 * uPixelRatio);
               gl_Position = projectionMatrix * mv;
             }
           `,
@@ -5431,6 +5529,270 @@
         scanRingMesh.renderOrder = 258;
         introSetGroup.add(scanRingMesh);
 
+        // 9.3f. Ground-Base Starlight Carpet Particles (1,600 Particles Laying Out on the Floor First!)
+        const baseLayCount = isMobile ? 900 : 1600;
+        const blPos = new Float32Array(baseLayCount * 3);
+        const blSeed = new Float32Array(baseLayCount * 4); // rNorm, angle, size, phase
+        for (let i = 0; i < baseLayCount; i++) {
+          const rNorm = Math.pow(Math.random(), 0.62);
+          const ang = Math.random() * Math.PI * 2;
+          const r = 0.25 + rNorm * 5.25;
+          blPos[i * 3]     = Math.cos(ang) * r;
+          blPos[i * 3 + 1] = FLOOR_Y + 0.04 + Math.random() * 0.16;
+          blPos[i * 3 + 2] = Math.sin(ang) * r;
+          blSeed[i * 4]     = rNorm;
+          blSeed[i * 4 + 1] = ang;
+          blSeed[i * 4 + 2] = 1.2 + Math.pow(Math.random(), 1.6) * 2.4;
+          blSeed[i * 4 + 3] = Math.random() * Math.PI * 2;
+        }
+        const baseLayGeo = new THREE.BufferGeometry();
+        baseLayGeo.setAttribute('position', new THREE.BufferAttribute(blPos, 3));
+        baseLayGeo.setAttribute('aSeed', new THREE.BufferAttribute(blSeed, 4));
+        const baseLayMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uTime: { value: 0 },
+            uBaseLay: { value: 0 },
+            uFade: { value: 1.0 },
+            uPixelRatio: { value: pixelRatio },
+            uGold: { value: curColors.c0 },
+            uLight: { value: curColors.c1 }
+          },
+          vertexShader: `
+            attribute vec4 aSeed;
+            uniform float uTime;
+            uniform float uBaseLay;
+            uniform float uFade;
+            uniform float uPixelRatio;
+            uniform vec3 uGold;
+            uniform vec3 uLight;
+            varying vec3 vColor;
+            varying float vAlpha;
+            void main() {
+              float rNorm = aSeed.x;
+              // Radial swirl outward from center so ground particles visibly lay themselves across the base!
+              float p = clamp((uBaseLay * 1.28 - rNorm * 0.78) / 0.50, 0.0, 1.0);
+              float ep = p * p * (3.0 - 2.0 * p);
+              if (ep < 0.005 || uFade < 0.005) {
+                vAlpha = 0.0;
+                gl_PointSize = 0.0;
+                gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+                return;
+              }
+              vec3 pos = position;
+              // Swirl radially into place & gently descend onto the snowy floor
+              float swirl = (1.0 - ep) * 2.1 + uTime * 0.16;
+              float cs = cos(swirl);
+              float sn = sin(swirl);
+              pos.xz = mat2(cs, -sn, sn, cs) * (pos.xz * (0.18 + 0.82 * ep));
+              pos.y += (1.0 - ep) * 1.15 + sin(uTime * 2.0 + aSeed.w) * 0.03;
+
+              vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+              float dist = max(-mv.z, 1.0);
+              float tw = 0.65 + 0.35 * sin(uTime * 4.2 + aSeed.w);
+              float frontBoost = exp(-pow(max(abs(rNorm - uBaseLay), 0.0001) * 9.0, 2.0)) * 0.85;
+              vColor = mix(uGold, uLight, clamp(0.35 + frontBoost * 0.6 + 0.25 * sin(aSeed.w), 0.0, 1.0));
+              vAlpha = ep * tw * (0.82 + frontBoost) * uFade;
+              gl_PointSize = clamp(aSeed.z * (0.7 + 0.5 * frontBoost) * uPixelRatio * (46.0 / dist), 1.4, 18.0 * uPixelRatio);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vColor;
+            varying float vAlpha;
+            void main() {
+              if (vAlpha < 0.01) discard;
+              float d = length(gl_PointCoord - 0.5) * 2.0;
+              if (d > 1.0) discard;
+              float g = exp(-d * d * 8.5) + exp(-d * d * 2.6) * 0.42;
+              gl_FragColor = vec4(vColor, g * vAlpha);
+            }
+          `
+        });
+        const baseLayPoints = new THREE.Points(baseLayGeo, baseLayMat);
+        baseLayPoints.frustumCulled = false;
+        baseLayPoints.renderOrder = 256;
+        introSetGroup.add(baseLayPoints);
+
+        // 9.3g. TWO Luminous Rising Stars Spiraling Upward to Materialize the Tree + Dual Comet Trails!
+        const twinStarsGroup = new THREE.Group();
+        twinStarsGroup.visible = false;
+        introSetGroup.add(twinStarsGroup);
+
+        function makeRisingStarBillboardMat(tintHex) {
+          return new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            uniforms: {
+              uTime: { value: 0 },
+              uOpacity: { value: 1.0 },
+              uTint: { value: new THREE.Color(tintHex) },
+              uCore: { value: new THREE.Color('#fffef5') }
+            },
+            vertexShader: `
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                float sc = length(modelViewMatrix[0].xyz);
+                vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+                mv.xy += position.xy * sc;
+                gl_Position = projectionMatrix * mv;
+              }
+            `,
+            fragmentShader: `
+              varying vec2 vUv;
+              uniform float uTime;
+              uniform float uOpacity;
+              uniform vec3 uTint;
+              uniform vec3 uCore;
+              void main() {
+                vec2 p = (vUv - 0.5) * 2.0;
+                float d = length(p);
+                if (d > 1.0) discard;
+                float pulse = 0.90 + 0.14 * sin(uTime * 7.5);
+                float core = exp(-d * d * 26.0) * 1.65;
+                float halo = exp(-d * d * 4.5) * 0.62;
+                float rayH = exp(-abs(p.y) * 26.0) * exp(-abs(p.x) * 2.4) * 1.05;
+                float rayV = exp(-abs(p.x) * 26.0) * exp(-abs(p.y) * 2.4) * 1.05;
+                float ang = uTime * 1.1;
+                mat2 rot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
+                vec2 pr = rot * p;
+                float d1 = abs(pr.x + pr.y) * 0.7071;
+                float d2 = abs(pr.x - pr.y) * 0.7071;
+                float diag = (exp(-d1 * 28.0) + exp(-d2 * 28.0)) * exp(-d * 3.8) * 0.55;
+                float intensity = (core + halo + (rayH + rayV + diag) * pulse) * (1.0 - smoothstep(0.25, 1.0, d));
+                vec3 col = mix(uTint, uCore, clamp(core * 0.72, 0.0, 0.92));
+                gl_FragColor = vec4(col, intensity * uOpacity);
+              }
+            `
+          });
+        }
+
+        const twinStarGeo = createFivePointStarGeo(0.32, 0.13, 0.10);
+        const twinStarCoreMatA = makeSantaMat('#ffe07a', 0.95, 1.25, 1.10);
+        const twinStarCoreMatB = makeSantaMat('#e8f6ff', 0.95, 1.25, 1.15);
+        const twinStarHaloMatA = makeRisingStarBillboardMat('#ffcf56');
+        const twinStarHaloMatB = makeRisingStarBillboardMat('#bfeaff');
+
+        const twinStarA = new THREE.Group();
+        const twinStarMeshA = new THREE.Mesh(twinStarGeo, twinStarCoreMatA);
+        const twinStarHaloA = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 2.45), twinStarHaloMatA);
+        twinStarA.add(twinStarMeshA);
+        twinStarA.add(twinStarHaloA);
+        twinStarsGroup.add(twinStarA);
+
+        const twinStarB = new THREE.Group();
+        const twinStarMeshB = new THREE.Mesh(twinStarGeo, twinStarCoreMatB);
+        const twinStarHaloB = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 2.45), twinStarHaloMatB);
+        twinStarB.add(twinStarMeshB);
+        twinStarB.add(twinStarHaloB);
+        twinStarsGroup.add(twinStarB);
+
+        // Dual-Helix 440-Particle Starlight Comet Trails Following the Two Rising Stars
+        const twinTrailCount = isMobile ? 260 : 440;
+        const ttPos = new Float32Array(twinTrailCount * 3);
+        const ttSeed = new Float32Array(twinTrailCount * 4); // tailFrac, strand (0 or 1), jitterAng, size
+        for (let i = 0; i < twinTrailCount; i++) {
+          const isB = i >= twinTrailCount / 2;
+          const idx = isB ? i - twinTrailCount / 2 : i;
+          const tf = idx / (twinTrailCount / 2);
+          ttSeed[i * 4]     = tf;
+          ttSeed[i * 4 + 1] = isB ? 1.0 : 0.0;
+          ttSeed[i * 4 + 2] = Math.random() * Math.PI * 2;
+          ttSeed[i * 4 + 3] = (1.0 - tf * 0.72) * (idx < 14 ? 5.2 : 1.7 + Math.random() * 2.5);
+        }
+        const twinTrailGeo = new THREE.BufferGeometry();
+        twinTrailGeo.setAttribute('position', new THREE.BufferAttribute(ttPos, 3));
+        twinTrailGeo.setAttribute('aSeed', new THREE.BufferAttribute(ttSeed, 4));
+        twinTrailGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 30);
+
+        const twinStarTrailMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uProgress: { value: 0.0 },
+            uPixelRatio: { value: pixelRatio },
+            uGold: { value: curColors.c0 },
+            uIce: { value: new THREE.Color('#c8ecff') },
+            uLight: { value: curColors.c1 }
+          },
+          vertexShader: `
+            attribute vec4 aSeed;
+            uniform float uProgress;
+            uniform float uPixelRatio;
+            uniform vec3 uGold;
+            uniform vec3 uIce;
+            uniform vec3 uLight;
+            varying vec3 vColor;
+            varying float vAlpha;
+
+            vec3 sampleTwinHelix(float t, float strand) {
+              float turns = 3.25;
+              float ang = t * turns * 6.2831853 + strand * 3.14159265;
+              // Taper gracefully along the tree cone and converge tightly into the apex star at t=1!
+              float r = 4.25 * pow(max(1.0 - t, 0.0001), 0.88) * (1.0 - smoothstep(0.92, 1.0, t));
+              float y = -3.15 + t * 8.77;
+              return vec3(cos(ang) * r, y, sin(ang) * r);
+            }
+
+            void main() {
+              float tailLen = 0.34;
+              float t = uProgress - aSeed.x * tailLen;
+              float valid = step(0.0, t) * step(t, 1.02) * (1.0 - smoothstep(0.98, 1.32, uProgress));
+              if (valid < 0.005) {
+                vAlpha = 0.0;
+                gl_PointSize = 0.0;
+                gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+                return;
+              }
+              vec3 pos = sampleTwinHelix(clamp(t, 0.0, 1.0), aSeed.y);
+              float spread = 0.03 + aSeed.x * 0.36;
+              pos.x += cos(aSeed.z) * spread;
+              pos.y += sin(aSeed.z * 1.7) * spread * 0.65;
+              pos.z += sin(aSeed.z) * spread;
+
+              vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+              float dist = max(-mv.z, 1.0);
+              float headF = 1.0 - aSeed.x;
+              vec3 strandCol = mix(uGold, uIce, aSeed.y * 0.78);
+              vColor = mix(strandCol, uLight, headF * headF * 0.80);
+              vAlpha = valid * headF * headF * 1.30;
+              gl_PointSize = clamp(aSeed.w * uPixelRatio * (52.0 / dist), 1.5, 34.0 * uPixelRatio);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vColor;
+            varying float vAlpha;
+            void main() {
+              if (vAlpha < 0.01) discard;
+              float d = length(gl_PointCoord - 0.5) * 2.0;
+              if (d > 1.0) discard;
+              float g = exp(-d * d * 8.5) + exp(-d * d * 2.6) * 0.45;
+              gl_FragColor = vec4(vColor, g * vAlpha);
+            }
+          `
+        });
+        const twinStarTrailPoints = new THREE.Points(twinTrailGeo, twinStarTrailMat);
+        twinStarTrailPoints.frustumCulled = false;
+        twinStarTrailPoints.renderOrder = 264;
+        twinStarsGroup.add(twinStarTrailPoints);
+
+        function evalTwinStarPos(t, strand, outVec) {
+          const turns = 3.25;
+          const ang = t * turns * Math.PI * 2.0 + strand * Math.PI;
+          const tipClamp = t > 0.92 ? Math.max(0, Math.min(1, (t - 0.92) / 0.08)) : 0.0;
+          const tipSmooth = tipClamp * tipClamp * (3.0 - 2.0 * tipClamp);
+          const r = 4.25 * Math.pow(Math.max(1.0 - t, 0.0001), 0.88) * (1.0 - tipSmooth);
+          const y = TREE_BASE_Y + t * (STAR_Y - TREE_BASE_Y);
+          outVec.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+          return outVec;
+        }
+
         /* =====================================================================
          * 9.4. Opened-Tree "Cosmic Christmas Galaxy Wonderland" (Blooms When Tree Opens!)
          *      - Deep-Space Aurora & Christmas Nebula Veil
@@ -5588,6 +5950,9 @@
           uniforms: {
             uTime: { value: 0 },
             uOpen: { value: 0 },
+            uAudioBass: { value: 0 },
+            uAudioMid: { value: 0 },
+            uAudioHigh: { value: 0 },
             uPixelRatio: { value: pixelRatio },
             uGold: { value: curColors.c0 },
             uLight: { value: curColors.c1 },
@@ -5599,6 +5964,9 @@
             attribute vec4 aSeed;
             uniform float uTime;
             uniform float uOpen;
+            uniform float uAudioBass;
+            uniform float uAudioMid;
+            uniform float uAudioHigh;
             uniform float uPixelRatio;
             uniform vec3 uGold;
             uniform vec3 uLight;
@@ -5615,10 +5983,10 @@
                 return;
               }
               vec3 pos = position;
-              // Spiral gracefully outward from tree core as the tree opens
-              float expand = 0.28 + 0.72 * uOpen;
+              // Spiral gracefully outward from tree core as the tree opens + pulse to music!
+              float expand = (0.28 + 0.72 * uOpen) * (1.0 + uAudioBass * 0.09);
               pos.x *= expand;
-              pos.y = 0.85 + (pos.y - 0.85) * expand;
+              pos.y = 0.85 + (pos.y - 0.85) * expand + sin(aSeed.w * 10.0 - uTime * 5.6) * uAudioMid * 0.55;
               pos.z *= expand;
 
               float rot = uTime * (0.09 - aSeed.w * 0.045);
@@ -5635,9 +6003,9 @@
               else if (aSeed.z > 0.60) col = uRuby;
               else if (aSeed.z > 0.42) col = uEmerald;
               else if (aSeed.z > 0.22) col = uLight;
-              vColor = mix(col, uLight, tw * 0.38);
+              vColor = mix(col, uLight, clamp(tw * 0.38 + uAudioHigh * 0.45, 0.0, 1.0)) * (1.0 + uAudioBass * 0.42 + uAudioMid * 0.32);
               vAlpha = tw * (0.85 - aSeed.w * 0.25) * uOpen;
-              gl_PointSize = clamp(aSeed.x * uPixelRatio * (46.0 / dist), 1.4, 24.0 * uPixelRatio);
+              gl_PointSize = clamp(aSeed.x * (1.0 + uAudioBass * 0.45 + uAudioHigh * 0.48 * tw) * uPixelRatio * (46.0 / dist), 1.4, 28.0 * uPixelRatio);
               gl_Position = projectionMatrix * mv;
             }
           `,
@@ -7533,72 +7901,124 @@
           return 440 * Math.pow(2, (m - 69) / 12);
         }
 
-        // Curated Christmas arrangements: [midiNote (or 0=rest), steps, optional chord array]
+        // Curated Rhythmic Christmas Arrangements:
+        // [midiNote (0=rest), steps, optional chord array, optional rhythmFlags: 'k'=bass kick, 'b'=sleigh bell, 'kb'=both]
         const CHRISTMAS_TRACKS = {
-          silent_night: {
-            title: 'Silent Night · 平安夜',
-            stepSec: 0.34,
+          carol_of_bells: {
+            title: 'Carol of the Bells · 钟声律动',
+            stepSec: 0.165,
             octaveShift: 12,
+            groove: true,
             notes: [
-              [67, 3, [48, 55, 64]], [69, 1], [67, 2], [64, 6, [48, 55, 60]],
-              [67, 3, [48, 55, 64]], [69, 1], [67, 2], [64, 6, [48, 55, 60]],
-              [74, 4, [43, 50, 53, 59]], [74, 2], [71, 6, [43, 50, 59]],
-              [72, 4, [48, 55, 64]], [72, 2], [67, 6, [48, 55, 60]],
-              [69, 4, [41, 48, 57]], [69, 2], [72, 3, [41, 48, 57]], [71, 1], [69, 2],
-              [67, 3, [48, 55, 64]], [69, 1], [67, 2], [64, 6, [48, 55, 60]],
-              [69, 4, [41, 48, 57]], [69, 2], [72, 3, [41, 48, 57]], [71, 1], [69, 2],
-              [67, 3, [48, 55, 64]], [69, 1], [67, 2], [64, 6, [48, 55, 60]],
-              [74, 4, [43, 50, 53, 59]], [74, 2], [77, 3, [43, 50, 53, 59]], [74, 1], [71, 2],
-              [72, 6, [48, 55, 64]], [76, 6, [48, 57, 64]],
-              [72, 2, [48, 55, 64]], [67, 2], [64, 2], [67, 3, [43, 50, 53, 59]], [65, 1], [62, 2],
-              [60, 10, [48, 55, 60, 64]], [0, 2]
+              // Classic hypnotic 3/4 Christmas Bell Ostinato — Layer 1 (G minor / E minor magic)
+              [71, 2, [52, 59, 64], 'k'], [69, 1, null, 'b'], [71, 1], [67, 2, null, 'b'],
+              [71, 2, [52, 59, 64], 'k'], [69, 1, null, 'b'], [71, 1], [67, 2, null, 'b'],
+              [71, 2, [50, 57, 62], 'k'], [69, 1, null, 'b'], [71, 1], [67, 2, null, 'b'],
+              [71, 2, [48, 55, 60], 'k'], [69, 1, null, 'b'], [71, 1], [67, 2, null, 'b'],
+              // Rising harmonic sweep
+              [74, 2, [55, 62, 67], 'k'], [72, 1, null, 'b'], [74, 1], [71, 2, null, 'b'],
+              [74, 2, [55, 62, 67], 'k'], [72, 1, null, 'b'], [74, 1], [71, 2, null, 'b'],
+              [76, 2, [52, 59, 64], 'k'], [74, 1, null, 'b'], [76, 1], [71, 2, null, 'b'],
+              [76, 2, [52, 59, 64], 'k'], [74, 1, null, 'b'], [76, 1], [71, 2, null, 'b'],
+              // Soaring high bell climax!
+              [79, 2, [48, 55, 64], 'k'], [78, 1, null, 'b'], [76, 1], [74, 2, null, 'b'],
+              [76, 2, [50, 57, 62], 'k'], [74, 1, null, 'b'], [72, 1], [71, 2, null, 'b'],
+              [72, 2, [45, 52, 60], 'k'], [71, 1, null, 'b'], [69, 1], [67, 2, null, 'b'],
+              [69, 2, [47, 54, 59], 'k'], [71, 1, null, 'b'], [74, 1], [71, 2, null, 'b'],
+              // Cascading sparkling run back into ostinato
+              [71, 2, [52, 59, 64], 'k'], [72, 1, null, 'b'], [74, 1], [76, 2, null, 'b'],
+              [74, 2, [50, 57, 62], 'k'], [72, 1, null, 'b'], [71, 1], [69, 2, null, 'b'],
+              [71, 2, [48, 55, 64], 'k'], [69, 1, null, 'b'], [71, 1], [67, 2, null, 'b'],
+              [64, 4, [40, 47, 52, 59], 'kb'], [0, 2, null, 'b']
+            ]
+          },
+          deck_the_halls: {
+            title: 'Deck the Halls · 圣诞欢歌',
+            stepSec: 0.19,
+            octaveShift: 12,
+            groove: true,
+            notes: [
+              [72, 3, [48, 55, 64], 'k'], [71, 1, null, 'b'], [69, 2, null, 'k'], [67, 2, null, 'b'],
+              [65, 2, [41, 48, 57], 'k'], [67, 2, null, 'b'], [69, 2, [48, 55, 60], 'k'], [65, 2, null, 'b'],
+              [67, 1, [43, 50, 59], 'k'], [69, 1], [71, 1, null, 'b'], [67, 1], [69, 3, [48, 55, 64], 'k'], [67, 1, null, 'b'],
+              [65, 2, [43, 50, 59], 'k'], [64, 2, null, 'b'], [65, 4, [41, 48, 57], 'kb'],
+              [72, 3, [48, 55, 64], 'k'], [71, 1, null, 'b'], [69, 2, null, 'k'], [67, 2, null, 'b'],
+              [65, 2, [41, 48, 57], 'k'], [67, 2, null, 'b'], [69, 2, [48, 55, 60], 'k'], [65, 2, null, 'b'],
+              [67, 1, [43, 50, 59], 'k'], [69, 1], [71, 1, null, 'b'], [67, 1], [69, 3, [48, 55, 64], 'k'], [67, 1, null, 'b'],
+              [65, 2, [43, 50, 59], 'k'], [64, 2, null, 'b'], [65, 4, [41, 48, 57], 'kb'],
+              [67, 3, [48, 55, 64], 'k'], [69, 1, null, 'b'], [71, 2, null, 'k'], [67, 2, null, 'b'],
+              [69, 3, [41, 48, 57], 'k'], [71, 1, null, 'b'], [72, 2, null, 'k'], [67, 2, null, 'b'],
+              [69, 1, [43, 50, 59], 'k'], [71, 1], [72, 2, null, 'b'], [74, 1, [48, 55, 64], 'k'], [76, 1], [77, 2, null, 'b'],
+              [76, 2, [43, 50, 59], 'k'], [74, 2, null, 'b'], [72, 4, [48, 55, 64], 'kb']
+            ]
+          },
+          jingle_bells: {
+            title: 'Jingle Bells · 雪橇铃律动',
+            stepSec: 0.19,
+            octaveShift: 12,
+            groove: true,
+            notes: [
+              [64, 2, [48, 55, 64], 'k'], [64, 2, null, 'b'], [64, 4, null, 'kb'],
+              [64, 2, [48, 55, 60], 'k'], [64, 2, null, 'b'], [64, 4, null, 'kb'],
+              [64, 2, [48, 55, 64], 'k'], [67, 2, null, 'b'], [60, 3, null, 'k'], [62, 1, null, 'b'],
+              [64, 8, [48, 55, 64], 'kb'],
+              [65, 2, [41, 48, 57], 'k'], [65, 2, null, 'b'], [65, 3, null, 'k'], [65, 1, null, 'b'],
+              [65, 2, [48, 55, 64], 'k'], [64, 2, null, 'b'], [64, 2, null, 'k'], [64, 1, null, 'b'], [64, 1],
+              [64, 2, [50, 54, 57], 'k'], [62, 2, null, 'b'], [62, 2, null, 'k'], [64, 2, null, 'b'],
+              [62, 4, [43, 50, 59], 'kb'], [67, 4, null, 'b'],
+              [64, 2, [48, 55, 64], 'k'], [64, 2, null, 'b'], [64, 4, null, 'kb'],
+              [64, 2, [48, 55, 60], 'k'], [64, 2, null, 'b'], [64, 4, null, 'kb'],
+              [64, 2, [48, 55, 64], 'k'], [67, 2, null, 'b'], [60, 3, null, 'k'], [62, 1, null, 'b'],
+              [64, 8, [48, 55, 64], 'kb'],
+              [65, 2, [41, 48, 57], 'k'], [65, 2, null, 'b'], [65, 3, null, 'k'], [65, 1, null, 'b'],
+              [65, 2, [48, 55, 64], 'k'], [64, 2, null, 'b'], [64, 2, null, 'k'], [64, 1, null, 'b'], [64, 1],
+              [67, 2, [43, 50, 53, 59], 'k'], [67, 2, null, 'b'], [65, 2, null, 'k'], [62, 2, null, 'b'],
+              [60, 8, [48, 55, 60, 64], 'kb'], [0, 2]
             ]
           },
           merry_christmas: {
             title: 'We Wish You a Merry Christmas',
-            stepSec: 0.24,
+            stepSec: 0.23,
             octaveShift: 12,
+            groove: true,
             notes: [
-              [62, 2],
-              [67, 2, [43, 50, 59]], [67, 1], [69, 1], [67, 1], [66, 1],
-              [64, 2, [48, 55, 64]], [64, 2], [64, 2],
-              [69, 2, [45, 52, 61]], [69, 1], [71, 1], [69, 1], [67, 1],
-              [66, 2, [50, 57, 62]], [62, 2], [62, 2],
-              [71, 2, [47, 54, 59]], [71, 1], [72, 1], [71, 1], [69, 1],
-              [67, 2, [40, 47, 55]], [64, 2], [62, 1], [62, 1],
-              [64, 2, [48, 55, 60]], [69, 2, [50, 57, 60]], [66, 2],
-              [67, 4, [43, 50, 59]], [62, 2],
-              [67, 2, [43, 50, 59]], [67, 2], [67, 2],
-              [66, 4, [50, 54, 57]], [66, 2],
-              [67, 2, [40, 47, 55]], [66, 2], [64, 2],
-              [62, 4, [50, 57, 62]], [69, 2],
-              [71, 2, [43, 50, 59]], [69, 2], [67, 2],
-              [74, 2, [50, 57, 62]], [62, 2], [62, 1], [62, 1],
-              [64, 2, [48, 55, 60]], [69, 2, [50, 57, 60]], [66, 2],
-              [67, 6, [43, 50, 55, 59]], [0, 2]
+              [62, 2, null, 'b'],
+              [67, 2, [43, 50, 59], 'k'], [67, 1], [69, 1, null, 'b'], [67, 1], [66, 1],
+              [64, 2, [48, 55, 64], 'k'], [64, 2, null, 'b'], [64, 2],
+              [69, 2, [45, 52, 61], 'k'], [69, 1], [71, 1, null, 'b'], [69, 1], [67, 1],
+              [66, 2, [50, 57, 62], 'k'], [62, 2, null, 'b'], [62, 2],
+              [71, 2, [47, 54, 59], 'k'], [71, 1], [72, 1, null, 'b'], [71, 1], [69, 1],
+              [67, 2, [40, 47, 55], 'k'], [64, 2, null, 'b'], [62, 1], [62, 1],
+              [64, 2, [48, 55, 60], 'k'], [69, 2, [50, 57, 60], 'b'], [66, 2],
+              [67, 4, [43, 50, 59], 'kb'], [62, 2],
+              [67, 2, [43, 50, 59], 'k'], [67, 2, null, 'b'], [67, 2],
+              [66, 4, [50, 54, 57], 'k'], [66, 2, null, 'b'],
+              [67, 2, [40, 47, 55], 'k'], [66, 2, null, 'b'], [64, 2],
+              [62, 4, [50, 57, 62], 'k'], [69, 2, null, 'b'],
+              [71, 2, [43, 50, 59], 'k'], [69, 2, null, 'b'], [67, 2],
+              [74, 2, [50, 57, 62], 'k'], [62, 2, null, 'b'], [62, 1], [62, 1],
+              [64, 2, [48, 55, 60], 'k'], [69, 2, [50, 57, 60], 'b'], [66, 2],
+              [67, 6, [43, 50, 55, 59], 'kb'], [0, 2]
             ]
           },
-          jingle_bells: {
-            title: 'Jingle Bells · 铃儿响叮当',
-            stepSec: 0.21,
+          silent_night: {
+            title: 'Silent Night · 平安夜',
+            stepSec: 0.34,
             octaveShift: 12,
+            groove: false,
             notes: [
-              [64, 2, [48, 55, 64]], [64, 2], [64, 4],
-              [64, 2, [48, 55, 60]], [64, 2], [64, 4],
-              [64, 2, [48, 55, 64]], [67, 2], [60, 3], [62, 1],
-              [64, 8, [48, 55, 64]],
-              [65, 2, [41, 48, 57]], [65, 2], [65, 3], [65, 1],
-              [65, 2, [48, 55, 64]], [64, 2], [64, 2], [64, 1], [64, 1],
-              [64, 2, [50, 54, 57]], [62, 2], [62, 2], [64, 2],
-              [62, 4, [43, 50, 59]], [67, 4],
-              [64, 2, [48, 55, 64]], [64, 2], [64, 4],
-              [64, 2, [48, 55, 60]], [64, 2], [64, 4],
-              [64, 2, [48, 55, 64]], [67, 2], [60, 3], [62, 1],
-              [64, 8, [48, 55, 64]],
-              [65, 2, [41, 48, 57]], [65, 2], [65, 3], [65, 1],
-              [65, 2, [48, 55, 64]], [64, 2], [64, 2], [64, 1], [64, 1],
-              [67, 2, [43, 50, 53, 59]], [67, 2], [65, 2], [62, 2],
-              [60, 8, [48, 55, 60, 64]], [0, 2]
+              [67, 3, [48, 55, 64], 'k'], [69, 1], [67, 2, null, 'b'], [64, 6, [48, 55, 60], 'k'],
+              [67, 3, [48, 55, 64], 'k'], [69, 1], [67, 2, null, 'b'], [64, 6, [48, 55, 60], 'k'],
+              [74, 4, [43, 50, 53, 59], 'k'], [74, 2, null, 'b'], [71, 6, [43, 50, 59], 'k'],
+              [72, 4, [48, 55, 64], 'k'], [72, 2, null, 'b'], [67, 6, [48, 55, 60], 'k'],
+              [69, 4, [41, 48, 57], 'k'], [69, 2, null, 'b'], [72, 3, [41, 48, 57], 'k'], [71, 1], [69, 2],
+              [67, 3, [48, 55, 64], 'k'], [69, 1], [67, 2, null, 'b'], [64, 6, [48, 55, 60], 'k'],
+              [69, 4, [41, 48, 57], 'k'], [69, 2, null, 'b'], [72, 3, [41, 48, 57], 'k'], [71, 1], [69, 2],
+              [67, 3, [48, 55, 64], 'k'], [69, 1], [67, 2, null, 'b'], [64, 6, [48, 55, 60], 'k'],
+              [74, 4, [43, 50, 53, 59], 'k'], [74, 2, null, 'b'], [77, 3, [43, 50, 53, 59], 'k'], [74, 1], [71, 2],
+              [72, 6, [48, 55, 64], 'k'], [76, 6, [48, 57, 64], 'kb'],
+              [72, 2, [48, 55, 64], 'k'], [67, 2], [64, 2, null, 'b'], [67, 3, [43, 50, 53, 59], 'k'], [65, 1], [62, 2],
+              [60, 10, [48, 55, 60, 64], 'kb'], [0, 2]
             ]
           }
         };
@@ -7609,17 +8029,28 @@
           reverbNode: null,
           dryGain: null,
           wetGain: null,
+          analyser: null,
+          freqData: null,
+          sleighNoiseBuf: null,
+          customSourceNode: null,
+          customGainNode: null,
           playing: false,
           userMuted: false,
-          trackKey: 'silent_night',
-          volume: 0.65,
+          trackKey: 'carol_of_bells',
+          volume: 0.72,
           noteIndex: 0,
           nextNoteTime: 0,
           schedTimer: null,
           customAudioEl: null,
           customUrl: null,
-          beatPulse: 0.0
+          beatPulse: 0.0,
+          kickPulse: 0.0,
+          bellPulse: 0.0,
+          audioBass: 0.0,
+          audioMid: 0.0,
+          audioHigh: 0.0
         };
+        const musicBarEls = btnMusic.querySelectorAll('.music-bars i');
 
         function createHallImpulse(ctx, seconds, decay) {
           const rate = ctx.sampleRate;
@@ -7635,6 +8066,17 @@
           return impulse;
         }
 
+        function createSleighNoiseBuffer(ctx) {
+          const len = Math.floor(ctx.sampleRate * 0.16);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1.0 - i / len, 2.2);
+            data[i] = (Math.random() * 2 - 1) * env;
+          }
+          return buf;
+        }
+
         function ensureAudioEngine() {
           if (musicState.ctx) return musicState.ctx;
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -7644,24 +8086,74 @@
           master.gain.value = 0.0001;
 
           const dry = ctx.createGain();
-          dry.gain.value = 0.68;
+          dry.gain.value = 0.74;
           const wet = ctx.createGain();
-          wet.gain.value = 0.52;
+          wet.gain.value = 0.48;
 
           const reverb = ctx.createConvolver();
-          reverb.buffer = createHallImpulse(ctx, 2.4, 2.6);
+          reverb.buffer = createHallImpulse(ctx, 2.2, 2.6);
+
+          // Real-Time FFT Spectrum Analyser driving ALL 3D Particle Rhythm!
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.76;
 
           dry.connect(master);
           reverb.connect(wet);
           wet.connect(master);
-          master.connect(ctx.destination);
+          master.connect(analyser);
+          analyser.connect(ctx.destination);
 
           musicState.ctx = ctx;
           musicState.masterGain = master;
           musicState.dryGain = dry;
           musicState.wetGain = wet;
           musicState.reverbNode = reverb;
+          musicState.analyser = analyser;
+          musicState.freqData = new Uint8Array(analyser.frequencyBinCount);
+          musicState.sleighNoiseBuf = createSleighNoiseBuffer(ctx);
           return ctx;
+        }
+
+        // Warm punchy bass-drum pulse so particles visibly breathe to the rhythm!
+        function playBassKick(startTime, strong) {
+          const ctx = musicState.ctx;
+          if (!ctx) return;
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(strong ? 128 : 96, startTime);
+          osc.frequency.exponentialRampToValueAtTime(42, startTime + 0.16);
+          const gain = ctx.createGain();
+          const amp = strong ? 0.36 : 0.16;
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.linearRampToValueAtTime(amp, startTime + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.24);
+          osc.connect(gain);
+          gain.connect(musicState.dryGain);
+          osc.start(startTime);
+          osc.stop(startTime + 0.26);
+        }
+
+        // Sparkling metallic winter sleigh-bell shake!
+        function playSleighBell(startTime, strong) {
+          const ctx = musicState.ctx;
+          if (!ctx || !musicState.sleighNoiseBuf) return;
+          const src = ctx.createBufferSource();
+          src.buffer = musicState.sleighNoiseBuf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(6800, startTime);
+          bp.Q.setValueAtTime(3.2, startTime);
+          const gain = ctx.createGain();
+          const amp = strong ? 0.11 : 0.055;
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.linearRampToValueAtTime(amp, startTime + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.14);
+          src.connect(bp);
+          bp.connect(gain);
+          gain.connect(musicState.dryGain);
+          gain.connect(musicState.reverbNode);
+          src.start(startTime);
         }
 
         // Play crystal celesta / music-box bell note
@@ -7770,18 +8262,81 @@
             const midi = entry[0];
             const steps = entry[1];
             const chord = entry[2];
+            const rFlag = entry[3] || '';
             const dur = steps * track.stepSec;
 
             if (midi > 0) {
               playCelestaNote(midiToFreq(midi + track.octaveShift), musicState.nextNoteTime, dur);
-              musicState.beatPulse = Math.min(1.0, musicState.beatPulse + 0.45);
+              musicState.beatPulse = Math.min(1.0, musicState.beatPulse + 0.52);
             }
             if (chord) {
-              playWarmPadChord(chord, musicState.nextNoteTime, Math.max(1.4, dur * 1.4));
+              playWarmPadChord(chord, musicState.nextNoteTime, Math.max(1.2, dur * 1.45));
+            }
+            if (rFlag.indexOf('k') !== -1) {
+              playBassKick(musicState.nextNoteTime, !!track.groove);
+              musicState.kickPulse = Math.min(1.0, musicState.kickPulse + (track.groove ? 0.92 : 0.48));
+            }
+            if (rFlag.indexOf('b') !== -1) {
+              playSleighBell(musicState.nextNoteTime, !!track.groove);
+              musicState.bellPulse = Math.min(1.0, musicState.bellPulse + (track.groove ? 0.78 : 0.36));
             }
 
             musicState.nextNoteTime += dur;
             musicState.noteIndex = (musicState.noteIndex + 1) % track.notes.length;
+          }
+        }
+
+        // Sample Real-Time Web Audio FFT Spectrum (works for BOTH built-in tracks AND uploaded local MP3s!)
+        function sampleAudioRhythm(dt) {
+          musicState.beatPulse = Math.max(0.0, musicState.beatPulse - dt * 2.4);
+          musicState.kickPulse = Math.max(0.0, musicState.kickPulse - dt * 3.1);
+          musicState.bellPulse = Math.max(0.0, musicState.bellPulse - dt * 3.6);
+
+          let rawBass = 0.0;
+          let rawMid = 0.0;
+          let rawHigh = 0.0;
+
+          if (musicState.playing && musicState.analyser && musicState.freqData) {
+            musicState.analyser.getByteFrequencyData(musicState.freqData);
+            const fd = musicState.freqData;
+            // Bass bins 0..6, Mid bins 7..26, High/Sparkle bins 27..80
+            let sB = 0, sM = 0, sH = 0;
+            for (let i = 0; i <= 6; i++) sB += fd[i];
+            for (let i = 7; i <= 26; i++) sM += fd[i];
+            for (let i = 27; i <= 80; i++) sH += fd[i];
+            rawBass = Math.min(1.0, (sB / (7 * 255)) * 1.75);
+            rawMid  = Math.min(1.0, (sM / (20 * 255)) * 2.15);
+            rawHigh = Math.min(1.0, (sH / (54 * 255)) * 2.65);
+
+            // Blend subtle note-trigger crispness on built-in tracks for ultra-tight beat sync
+            if (musicState.trackKey !== 'custom') {
+              rawBass = Math.min(1.0, Math.max(rawBass, musicState.kickPulse * 0.92));
+              rawMid  = Math.min(1.0, Math.max(rawMid, musicState.beatPulse * 0.72));
+              rawHigh = Math.min(1.0, Math.max(rawHigh, musicState.bellPulse * 0.88 + musicState.beatPulse * 0.35));
+            }
+          }
+
+          // Smooth musical attack / release envelope (snappy up, silky fall)
+          const atk = Math.min(1.0, dt * 16.0);
+          const rel = Math.min(1.0, dt * 6.5);
+          musicState.audioBass += (rawBass - musicState.audioBass) * (rawBass > musicState.audioBass ? atk : rel);
+          musicState.audioMid  += (rawMid  - musicState.audioMid)  * (rawMid  > musicState.audioMid  ? atk : rel);
+          musicState.audioHigh += (rawHigh - musicState.audioHigh) * (rawHigh > musicState.audioHigh ? atk : rel);
+
+          // Drive the 3 top-toolbar equalizer bars live from real frequency bands!
+          if (musicBarEls.length === 3) {
+            if (musicState.playing) {
+              musicBarEls[0].style.height = (4 + musicState.audioBass * 11).toFixed(1) + 'px';
+              musicBarEls[1].style.height = (4 + musicState.audioMid  * 11).toFixed(1) + 'px';
+              musicBarEls[2].style.height = (4 + musicState.audioHigh * 11).toFixed(1) + 'px';
+              musicBarEls[0].style.animation = 'none';
+              musicBarEls[1].style.animation = 'none';
+              musicBarEls[2].style.animation = 'none';
+            } else {
+              musicBarEls[0].style.height = '';
+              musicBarEls[1].style.height = '';
+              musicBarEls[2].style.height = '';
+            }
           }
         }
 
@@ -7797,9 +8352,13 @@
         function applyMusicVolume() {
           const v = musicState.volume;
           if (musicState.masterGain && musicState.ctx) {
-            musicState.masterGain.gain.setTargetAtTime(musicState.playing ? v * 0.9 : 0.0001, musicState.ctx.currentTime, 0.12);
+            const synthActive = musicState.playing && musicState.trackKey !== 'custom';
+            musicState.masterGain.gain.setTargetAtTime(synthActive ? v * 0.92 : 0.0001, musicState.ctx.currentTime, 0.12);
           }
-          if (musicState.customAudioEl) {
+          if (musicState.customGainNode && musicState.ctx) {
+            const customActive = musicState.playing && musicState.trackKey === 'custom';
+            musicState.customGainNode.gain.setTargetAtTime(customActive ? v : 0.0001, musicState.ctx.currentTime, 0.08);
+          } else if (musicState.customAudioEl) {
             musicState.customAudioEl.volume = v;
           }
         }
@@ -7814,16 +8373,29 @@
         async function startBackgroundMusic(silentToast) {
           if (musicState.trackKey === 'custom' && musicState.customAudioEl) {
             stopSynthScheduler();
-            if (musicState.masterGain && musicState.ctx) {
-              musicState.masterGain.gain.setTargetAtTime(0.0001, musicState.ctx.currentTime, 0.08);
+            const ctx = ensureAudioEngine();
+            if (ctx) {
+              if (ctx.state === 'suspended') {
+                try { await ctx.resume(); } catch (_) {}
+              }
+              // Route custom local MP3 through Web Audio AnalyserNode so ALL particles dance to user's own song too!
+              if (!musicState.customSourceNode) {
+                try {
+                  musicState.customSourceNode = ctx.createMediaElementSource(musicState.customAudioEl);
+                  musicState.customGainNode = ctx.createGain();
+                  musicState.customGainNode.gain.value = musicState.volume;
+                  musicState.customSourceNode.connect(musicState.customGainNode);
+                  musicState.customGainNode.connect(musicState.analyser);
+                } catch (_) {}
+              }
             }
-            musicState.customAudioEl.volume = musicState.volume;
             try {
               await musicState.customAudioEl.play();
               musicState.playing = true;
               musicState.userMuted = false;
+              applyMusicVolume();
               updateMusicUI();
-              if (!silentToast) showToast('🎵 正在播放：' + trackCustomName.textContent, 2000);
+              if (!silentToast) showToast('🎵 正在播放：' + trackCustomName.textContent + '（粒子已同步音频律动）', 2200);
             } catch (_) {
               return false;
             }
@@ -7983,6 +8555,8 @@
           snowMat.uniforms.uPixelRatio.value = pixelRatio;
           crystalSnowMat.uniforms.uPixelRatio.value = pixelRatio;
           santaTrailMat.uniforms.uPixelRatio.value = pixelRatio;
+          baseLayMat.uniforms.uPixelRatio.value = pixelRatio;
+          twinStarTrailMat.uniforms.uPixelRatio.value = pixelRatio;
           galMat.uniforms.uPixelRatio.value = pixelRatio;
 
           if (!userHasInteracted) {
@@ -8067,16 +8641,27 @@
           lastFrameMs = now;
           state.time += dt;
 
-          // ---- Creative 5-Act "Santa Claus Riding Flying Reindeer" Opening Director ----
+          // ---- Creative 5-Act Opening Director:
+          //      Act 1 (0.0-1.7s): Santa & Rudolph Sweep Across Full Moon
+          //      Act 2 (1.35-2.85s): Ground Base Particles Lay Out First Across Snow Floor
+          //      Act 3 (2.75-6.25s): TWO Glowing Stars Spiral Upward -> Christmas Tree Materializes Tier-by-Tier!
+          //      Act 4 (6.20-7.75s): Twin Stars Fuse at Apex -> 3D Golden 5-Pointed Star Ignites + Cascade Wave
+          //      Act 5 (6.80-8.60s): Greeting Reveal & Seamless Handoff ----
           let shockwavePos = -1.0;
           let starIgniteFlash = 0.0;
           let lightWaveH = -2.0;
+          let treeRevealH = 2.5; // >= 1.5 means full tree visible (used outside intro)
+          let baseLayVal = 1.0;  // 1.0 means full ground carpet laid out
+          let introStarReveal = 1.0;
+          let introGiftReveal = 1.0;
 
           if (state.waitingForName) {
             // Hold softly on the moonlit starry snow sky while waiting for user's name in the opening dialog
             introSetGroup.visible = true;
             santaRiderGroup.visible = false;
             scanRingMesh.visible = false;
+            baseLayPoints.visible = false;
+            twinStarsGroup.visible = false;
             introMoonMesh.visible = true;
             introMoonMat.uniforms.uOpacity.value = Math.min(0.85, state.time * 0.7);
             introMoonMat.uniforms.uTime.value = state.time;
@@ -8084,50 +8669,63 @@
             introCaptionEl.classList.remove('visible');
             btnSkipIntro.classList.remove('visible');
             state.morphLinear = 0.0;
+            treeRevealH = -0.30;
+            baseLayVal = 0.0;
+            introStarReveal = 0.0;
+            introGiftReveal = 0.0;
           } else if (state.introActive) {
             state.introTime += dt;
             const it = state.introTime;
             introSetGroup.visible = true;
-            btnSkipIntro.classList.toggle('visible', it > 0.35 && it < 6.4);
+            btnSkipIntro.classList.toggle('visible', it > 0.35 && it < 7.6);
 
-            // Prologue whisper caption ("SANTA'S MIDNIGHT RIDE / 踏月驰雪 · 驯鹿星轨织圣诞") during Act 1
-            introCaptionEl.classList.toggle('visible', it >= 0.15 && it <= 2.35);
+            // Prologue whisper caption during Act 1-2
+            introCaptionEl.classList.toggle('visible', it >= 0.15 && it <= 2.65);
 
-            // 1. Luminous Full Moon Backdrop (fades in 0..0.7s, softly fades out 5.3..6.8s)
+            // 1. Luminous Full Moon Backdrop (fades in 0..0.65s, softly fades out 6.3..7.9s)
             const moonIn = Math.min(1.0, it / 0.65);
-            const moonOut = it > 5.3 ? Math.max(0.0, 1.0 - (it - 5.3) / 1.55) : 1.0;
+            const moonOut = it > 6.3 ? Math.max(0.0, 1.0 - (it - 6.3) / 1.65) : 1.0;
             const moonAlpha = moonIn * moonOut;
             introMoonMesh.visible = moonAlpha > 0.005;
             introMoonMat.uniforms.uOpacity.value = moonAlpha;
             introMoonMat.uniforms.uTime.value = state.time;
             introMoonMesh.lookAt(camera.position);
 
-            // 2. Heroic Santa Claus & Rudolph Flight Position, Heading, Banking & Gallop Rig
+            // 2. Heroic Santa Claus & Rudolph Escort Flight (Moonlit leap -> high scenic escort -> sky exit)
             const santaFadeIn = Math.min(1.0, it / 0.40);
-            const santaFadeOut = it > 5.95 ? Math.max(0.0, 1.0 - (it - 5.95) / 1.15) : 1.0;
+            const santaFadeOut = it > 6.65 ? Math.max(0.0, 1.0 - (it - 6.65) / 1.25) : 1.0;
             const santaAlpha = santaFadeIn * santaFadeOut;
             santaRiderGroup.visible = santaAlpha > 0.005;
 
             if (santaRiderGroup.visible) {
-              sampleSantaFlight(it, _santaPosTmp);
-              sampleSantaFlight(Math.min(7.15, it + 0.055), _santaAheadTmp);
+              // Remap Santa flight gently over 0..7.9s so he leaps across the moon, sweeps low to cast base magic, then climbs high as escort!
+              const sT = Math.min(7.15, it * (7.15 / 7.9));
+              sampleSantaFlight(sT, _santaPosTmp);
+              sampleSantaFlight(Math.min(7.15, sT + 0.055), _santaAheadTmp);
+              // During twin-star spiral (it 2.7..6.3s), widen Santa's orbit slightly so the 2 rising stars own center stage!
+              if (it > 2.35 && it < 6.45) {
+                const widen = Math.sin(Math.min(1.0, (it - 2.35) / 4.10) * Math.PI);
+                _santaPosTmp.x *= (1.0 + widen * 0.55);
+                _santaPosTmp.z *= (1.0 + widen * 0.55);
+                _santaPosTmp.y += widen * 1.15;
+                _santaAheadTmp.x *= (1.0 + widen * 0.55);
+                _santaAheadTmp.z *= (1.0 + widen * 0.55);
+                _santaAheadTmp.y += widen * 1.15;
+              }
               santaRiderGroup.position.copy(_santaPosTmp);
               santaRiderGroup.lookAt(_santaAheadTmp);
 
-              // Dynamic hero scale: bold & iconic during moonlit sweep and tree spiral, shrinking cleanly into starry distance on exit
-              const closeScale = it < 1.9 ? (1.38 + 0.16 * Math.sin((it / 1.9) * Math.PI))
-                : (it < 5.6 ? 1.42 : Math.max(0.20, 1.42 * santaFadeOut));
+              const closeScale = it < 2.1 ? (1.38 + 0.16 * Math.sin((it / 2.1) * Math.PI))
+                : (it < 6.5 ? 1.26 : Math.max(0.20, 1.26 * santaFadeOut));
               santaRiderGroup.scale.setScalar(closeScale);
 
-              // Graceful banking roll into the spiral + energetic mid-air gallop bounce
               const gallopPhase = it * 10.5;
-              const inSpiral = it >= 1.75 && it <= 5.55;
-              const targetBank = inSpiral ? 0.34 : (it < 1.75 ? -0.18 : -0.12);
+              const inSpiral = it >= 1.75 && it <= 6.35;
+              const targetBank = inSpiral ? 0.32 : (it < 1.75 ? -0.18 : -0.12);
               santaBankGroup.rotation.z += (targetBank - santaBankGroup.rotation.z) * Math.min(1.0, dt * 6.0);
               santaBankGroup.position.y = Math.sin(gallopPhase) * 0.11;
               santaBankGroup.rotation.x = Math.cos(gallopPhase) * 0.055;
 
-              // Articulated Reindeer Gallop Cycle (Front pair reaching forward, rear pair kicking backward)
               const flA = Math.sin(gallopPhase);
               const frA = Math.sin(gallopPhase + 0.48);
               const blA = Math.sin(gallopPhase + Math.PI);
@@ -8137,24 +8735,20 @@
               rLegFL.knee.rotation.x = 0.58 + Math.max(0, -flA) * 0.75;
               rLegFR.hip.rotation.x = -0.35 + frA * 0.72;
               rLegFR.knee.rotation.x = 0.58 + Math.max(0, -frA) * 0.75;
-
               rLegBL.hip.rotation.x = 0.35 + blA * 0.68;
               rLegBL.knee.rotation.x = -0.32 - Math.max(0, blA) * 0.55;
               rLegBR.hip.rotation.x = 0.35 + brA * 0.68;
               rLegBR.knee.rotation.x = -0.32 - Math.max(0, brA) * 0.55;
 
-              // Proud Head Nod, Hat Pom-Pom Bob & Joyful Santa Wave / Star-Cast Arm!
               reindeerHeadGroup.rotation.x = -0.06 + Math.sin(gallopPhase - 0.5) * 0.08;
               santaHatGroup.rotation.x = -0.08 + Math.sin(gallopPhase - 0.9) * 0.10;
 
-              const isCastSummit = it >= 4.45 && it <= 5.65;
-              const waveAngle = isCastSummit
-                ? 0.42 + Math.sin((it - 4.45) * 7.0) * 0.22
+              const isCastSummit = it >= 5.85 && it <= 6.75;
+              santaRightArm.rotation.z = isCastSummit
+                ? 0.42 + Math.sin((it - 5.85) * 7.0) * 0.22
                 : Math.sin(it * 5.2) * 0.28;
-              santaRightArm.rotation.z = waveAngle;
               santaRightArm.rotation.x = isCastSummit ? -0.38 : Math.sin(it * 3.1) * 0.14;
 
-              // Update Santa / Reindeer Rim Shaders, Glowing Nose Beacon & Billowing Cape
               for (let mi = 0; mi < santaAllMats.length; mi++) {
                 santaAllMats[mi].uniforms.uOpacity.value = santaAlpha;
                 santaAllMats[mi].uniforms.uTime.value = state.time;
@@ -8166,44 +8760,38 @@
               wandHaloMat.uniforms.uOpacity.value = santaAlpha;
               wandHaloMat.uniforms.uBoost.value = isCastSummit ? 1.85 : (1.05 + 0.25 * Math.sin(state.time * 6.0));
 
-              // Emit Sparkling Golden Stardust From Hooves, Magic Hand & Gift Sack Along Flight Wake!
               santaRiderGroup.updateMatrixWorld(true);
-              const emitCount = isMobile ? 4 : 7;
+              const emitCount = isMobile ? 3 : 5;
               for (let e = 0; e < emitCount; e++) {
-                // Alternate between reindeer hooves, Santa's wand orb, and gift sack
                 if (e === 0) {
                   wandOrb.getWorldPosition(_santaWorldTmp);
                   emitSantaSpark(
                     _santaWorldTmp.x + (Math.random() - 0.5) * 0.16,
                     _santaWorldTmp.y + (Math.random() - 0.5) * 0.16,
                     _santaWorldTmp.z + (Math.random() - 0.5) * 0.16,
-                    (Math.random() - 0.5) * 0.55,
-                    -0.35 - Math.random() * 0.55,
-                    (Math.random() - 0.5) * 0.55,
-                    3.2 + Math.random() * 2.4,
+                    (Math.random() - 0.5) * 0.5,
+                    -0.35 - Math.random() * 0.5,
+                    (Math.random() - 0.5) * 0.5,
+                    3.0 + Math.random() * 2.2,
                     0.35 + Math.random() * 0.35
                   );
                 } else {
-                  const spreadX = (Math.random() - 0.5) * 0.65;
-                  const spreadY = -0.35 + (Math.random() - 0.5) * 0.45;
-                  const spreadZ = -0.75 + (Math.random() - 0.5) * 0.75;
-                  _santaWorldTmp.set(spreadX, spreadY, spreadZ).applyMatrix4(santaRiderGroup.matrixWorld);
+                  _santaWorldTmp.set(
+                    (Math.random() - 0.5) * 0.65,
+                    -0.35 + (Math.random() - 0.5) * 0.45,
+                    -0.75 + (Math.random() - 0.5) * 0.75
+                  ).applyMatrix4(santaRiderGroup.matrixWorld);
                   emitSantaSpark(
-                    _santaWorldTmp.x,
-                    _santaWorldTmp.y,
-                    _santaWorldTmp.z,
-                    (Math.random() - 0.5) * 0.75,
-                    -0.45 - Math.random() * 0.75,
-                    (Math.random() - 0.5) * 0.75,
-                    1.9 + Math.random() * 2.6,
-                    Math.random()
+                    _santaWorldTmp.x, _santaWorldTmp.y, _santaWorldTmp.z,
+                    (Math.random() - 0.5) * 0.7, -0.45 - Math.random() * 0.7, (Math.random() - 0.5) * 0.7,
+                    1.8 + Math.random() * 2.4, Math.random()
                   );
                 }
               }
             }
 
-            // 3. Advance Real-Time 3D Stardust Trail Particles
-            const trailDecay = dt * 0.64;
+            // Advance Santa Stardust Trail
+            const trailDecay = dt * 0.68;
             for (let ti = 0; ti < SANTA_TRAIL_COUNT; ti++) {
               if (trailLife[ti] > 0.0) {
                 trailLife[ti] = Math.max(0.0, trailLife[ti] - trailDecay);
@@ -8218,69 +8806,122 @@
             santaTrailGeo.attributes.aMix.needsUpdate = true;
             santaTrailMat.uniforms.uTime.value = state.time;
 
-            // 4. ACT 2 (1.90s - 4.70s): Ground Magic Shockwave + Rising Scan-Ring + Tree Weaving Bottom-to-Top!
-            if (it >= 1.90) {
-              const sw = (it - 1.90) / 1.25;
+            // 3. ACT 2 (1.35s - 2.85s): 底层粒子先铺好！(Ground Base Particles Lay Out First!)
+            baseLayVal = Math.max(0.0, Math.min(1.0, (it - 1.35) / 1.45));
+            const baseLayFadeOut = it > 6.8 ? Math.max(0.0, 1.0 - (it - 6.8) / 1.6) : 1.0;
+            baseLayPoints.visible = baseLayVal > 0.005 && baseLayFadeOut > 0.005;
+            if (baseLayPoints.visible) {
+              baseLayMat.uniforms.uTime.value = state.time;
+              baseLayMat.uniforms.uBaseLay.value = baseLayVal;
+              baseLayMat.uniforms.uFade.value = baseLayFadeOut;
+            }
+            if (it >= 1.40) {
+              const sw = (it - 1.40) / 1.35;
               shockwavePos = sw <= 1.05 ? sw : -1.0;
+            }
+            // Gift boxes emerge gently onto the newly laid ground carpet (2.35s - 3.15s)
+            introGiftReveal = Math.max(0.0, Math.min(1.0, (it - 2.35) / 0.80));
 
-              const scanT = (it - 1.92) / 2.75;
-              if (scanT >= 0.0 && scanT <= 1.0) {
+            // 4. ACT 3 (2.75s - 6.25s): 两颗星星螺旋上升 + 圣诞树随高度逐渐显形！
+            const starRiseStart = 2.75;
+            const starRiseDur   = 3.45; // 2.75s -> 6.20s
+            if (it >= starRiseStart) {
+              // Keep tree particles in their sculpted tree silhouette and reveal smoothly from bottom to top!
+              state.morphLinear = 1.0;
+              state.targetMorph = 1.0;
+
+              const rawRise = (it - starRiseStart) / starRiseDur;
+              const riseClamped = Math.max(0.0, Math.min(1.0, rawRise));
+              // Smooth slightly eased ascent so twin stars glide majestically upward
+              const riseEase = riseClamped * riseClamped * (3.0 - 2.0 * riseClamped) * 0.35 + riseClamped * 0.65;
+              treeRevealH = rawRise >= 1.0 ? (1.0 + Math.min(1.5, (it - (starRiseStart + starRiseDur)) * 1.4)) : riseEase;
+
+              // Update TWO Spiraling Rising Stars & Dual Comet Trails
+              const starsFade = rawRise > 0.96 ? Math.max(0.0, 1.0 - (rawRise - 0.96) / 0.14) : Math.min(1.0, (it - starRiseStart) / 0.25);
+              twinStarsGroup.visible = rawRise <= 1.34;
+              if (twinStarsGroup.visible) {
+                twinStarTrailMat.uniforms.uProgress.value = rawRise <= 1.0 ? riseEase : (1.0 + (rawRise - 1.0));
+                const showHeads = starsFade > 0.01;
+                twinStarA.visible = showHeads;
+                twinStarB.visible = showHeads;
+                if (showHeads) {
+                  evalTwinStarPos(riseEase, 0.0, twinStarA.position);
+                  evalTwinStarPos(riseEase, 1.0, twinStarB.position);
+                  twinStarMeshA.rotation.y = state.time * 3.8;
+                  twinStarMeshA.rotation.z = state.time * 1.4;
+                  twinStarMeshB.rotation.y = -state.time * 3.8;
+                  twinStarMeshB.rotation.z = -state.time * 1.4;
+                  const headScale = (0.75 + 0.35 * Math.sin(Math.min(1.0, riseEase) * Math.PI)) * (0.4 + 0.6 * starsFade);
+                  twinStarA.scale.setScalar(headScale);
+                  twinStarB.scale.setScalar(headScale);
+                  twinStarCoreMatA.uniforms.uOpacity.value = starsFade;
+                  twinStarCoreMatB.uniforms.uOpacity.value = starsFade;
+                  twinStarHaloMatA.uniforms.uTime.value = state.time;
+                  twinStarHaloMatA.uniforms.uOpacity.value = starsFade;
+                  twinStarHaloMatB.uniforms.uTime.value = state.time;
+                  twinStarHaloMatB.uniforms.uOpacity.value = starsFade;
+                }
+              }
+
+              // Delicate Golden Scan-Ring Riding Right Between the Two Rising Stars!
+              if (riseEase >= 0.0 && riseEase < 1.0) {
                 scanRingMesh.visible = true;
-                const scanRadius = (4.15 * Math.pow(Math.max(1.0 - scanT, 0.0001), 0.85) + 0.35) / 4.2;
-                scanRingMesh.scale.setScalar(Math.max(0.08, scanRadius));
-                scanRingMesh.position.y = TREE_BASE_Y - 0.1 + scanT * (TREE_HEIGHT + 0.28);
+                const scanRadius = (4.15 * Math.pow(Math.max(1.0 - riseEase, 0.0001), 0.86) + 0.25) / 4.2;
+                scanRingMesh.scale.setScalar(Math.max(0.06, scanRadius));
+                scanRingMesh.position.y = TREE_BASE_Y - 0.05 + riseEase * (TREE_HEIGHT + 0.20);
                 scanRingMat.uniforms.uTime.value = state.time;
-                scanRingMat.uniforms.uOpacity.value = Math.sin(scanT * Math.PI) * 0.85;
+                scanRingMat.uniforms.uOpacity.value = Math.sin(riseEase * Math.PI) * 0.78;
               } else {
                 scanRingMesh.visible = false;
               }
-
-              // Tree needles, baubles, ribbon & gift boxes bloom directly in Santa's rising spiral wake!
-              state.morphLinear = Math.max(0.0, Math.min(1.0, (it - 1.95) / 2.72));
-              state.targetMorph = 1.0;
             } else {
+              // Before twin stars launch: tree stays completely hidden while ground particles lay out!
+              state.morphLinear = 1.0;
+              state.targetMorph = 1.0;
+              treeRevealH = -0.30;
+              twinStarsGroup.visible = false;
               scanRingMesh.visible = false;
-              state.morphLinear = 0.0;
             }
 
-            // 5. Dynamic 3-Stage Cinema Camera Choreography:
-            // Moonlit Sky Frame (0-1.9s) -> Sweeping Spiral Follow (1.9-4.75s) -> Heroic Front Tree Reveal (4.75-7.1s)
-            if (!state.userTookCamera) {
-              const defR = getDefaultDistance(width / height);
-              if (it < 1.90) {
-                const t1 = it / 1.90;
-                const e1 = t1 * t1 * (3 - 2 * t1);
-                orbit.targetTheta = 0.10 + 0.22 * e1;
-                orbit.targetPhi = 1.56 - 0.06 * e1;
-                orbit.targetRadius = 17.6 + (defR + 1.4 - 17.6) * e1;
-              } else if (it < 4.75) {
-                const t2 = (it - 1.90) / 2.85;
-                const e2 = t2 * t2 * t2 * (t2 * (t2 * 6 - 15) + 10);
-                orbit.targetTheta = 0.32 + 0.56 * Math.sin(e2 * Math.PI * 0.85);
-                orbit.targetPhi = 1.50 + (1.32 - 1.50) * e2;
-                orbit.targetRadius = (defR + 1.4) + 1.4 * Math.sin(e2 * Math.PI);
-              } else {
-                const t3 = Math.min(1.0, (it - 4.75) / 2.15);
-                const e3 = t3 * t3 * t3 * (t3 * (t3 * 6 - 15) + 10);
-                orbit.targetTheta = 0.58 + (0.25 - 0.58) * e3;
-                orbit.targetPhi = 1.32 + (1.42 - 1.32) * e3;
-                orbit.targetRadius = (defR + 1.4) + (defR - (defR + 1.4)) * e3;
-              }
-            }
-
-            // 6. ACT 3 (4.70s - 6.25s): Crown Bethlehem Star Ignition + Top-to-Bottom Aurora-Gold Cascade Wave
-            if (it >= 4.70 && it <= 5.95) {
-              const ft = (it - 4.70) / 1.25;
+            // 5. ACT 4 (6.15s - 7.65s): 双星汇顶融合 -> 3D 金色五角星点亮 + 极光金波自顶而下！
+            introStarReveal = Math.max(0.0, Math.min(1.0, (it - 6.12) / 0.48));
+            if (it >= 6.15 && it <= 7.45) {
+              const ft = (it - 6.15) / 1.30;
               const crownFlash = Math.sin(Math.min(1.0, ft) * Math.PI) * Math.pow(Math.max(1.0 - ft, 0.0001), 0.5);
-              starIgniteFlash = Math.max(starIgniteFlash, crownFlash * 1.22);
+              starIgniteFlash = Math.max(starIgniteFlash, crownFlash * 1.35);
             }
-            if (it >= 4.82 && it <= 6.25) {
-              const wt = (it - 4.82) / 1.43;
+            if (it >= 6.28 && it <= 7.75) {
+              const wt = (it - 6.28) / 1.47;
               lightWaveH = 1.18 - wt * 1.52;
             }
 
-            // 7. ACT 5 (5.75s+): Reveal Glowing Greeting Typography & Finish Cleanly
-            if (it >= 5.75) {
+            // 6. Dynamic Cinema Camera Choreography:
+            // Moon & Base Lay Framing (0-2.75s) -> Grand Spiral Ascent Follow (2.75-6.25s) -> Heroic Final Reveal (6.25-8.4s)
+            if (!state.userTookCamera) {
+              const defR = getDefaultDistance(width / height);
+              if (it < 2.75) {
+                const t1 = it / 2.75;
+                const e1 = t1 * t1 * (3 - 2 * t1);
+                orbit.targetTheta = 0.10 + 0.20 * e1;
+                orbit.targetPhi = 1.56 - 0.12 * e1;
+                orbit.targetRadius = 17.8 + (defR + 1.2 - 17.8) * e1;
+              } else if (it < 6.25) {
+                const t2 = (it - 2.75) / 3.50;
+                const e2 = t2 * t2 * t2 * (t2 * (t2 * 6 - 15) + 10);
+                orbit.targetTheta = 0.30 + 0.52 * Math.sin(e2 * Math.PI * 0.85);
+                orbit.targetPhi = 1.44 + (1.30 - 1.44) * e2;
+                orbit.targetRadius = (defR + 1.2) + 0.8 * Math.sin(e2 * Math.PI);
+              } else {
+                const t3 = Math.min(1.0, (it - 6.25) / 2.05);
+                const e3 = t3 * t3 * t3 * (t3 * (t3 * 6 - 15) + 10);
+                orbit.targetTheta = 0.54 + (0.25 - 0.54) * e3;
+                orbit.targetPhi = 1.30 + (1.42 - 1.30) * e3;
+                orbit.targetRadius = (defR + 1.2) + (defR - (defR + 1.2)) * e3;
+              }
+            }
+
+            // 7. ACT 5 (6.85s+): Reveal Glowing Greeting Typography & Finish Cleanly
+            if (it >= 6.85) {
               greetingWrap.classList.remove('intro-hidden');
             }
             if (it >= state.introDuration) {
@@ -8343,56 +8984,66 @@
           );
           camera.lookAt(orbit.target);
 
+          // Sample live 3-band Web Audio FFT spectrum so all 3D particles dance to the music!
+          sampleAudioRhythm(dt);
+          const aBass = musicState.audioBass;
+          const aMid  = musicState.audioMid;
+          const aHigh = musicState.audioHigh;
+
           // Compute Opened-Tree "Cosmic Christmas Galaxy Wonderland" blend factor (active when user opens the tree!)
           const rawOpen = (state.openingDone && !state.introActive) ? (1.0 - state.morph) : 0.0;
           const openEase = rawOpen * rawOpen * (3.0 - 2.0 * rawOpen);
 
-          // 3D Sculpted 5-Pointed Golden Star: crowns treetop when assembled <-> glides to heart of galaxy as Starlight Sun when opened!
-          const starAppear = Math.max(0, Math.min(1, (state.morph - 0.35) / 0.65));
-          const treeStarScale = 0.08 + 0.92 * (starAppear * starAppear * (3 - 2 * starAppear));
-          const starScale = treeStarScale + (1.16 - treeStarScale) * openEase;
+          // 3D Sculpted 5-Pointed Golden Star: pulses in heartbeat sync with music bass!
+          const starAppear = Math.max(0, Math.min(1, (state.morph - 0.35) / 0.65)) * introStarReveal;
+          const starBeat = 1.0 + aBass * 0.15 + aHigh * 0.06;
+          const starScale = ((0.04 + 0.96 * (starAppear * starAppear * (3 - 2 * starAppear))) * (1.0 - openEase) + 1.16 * openEase) * starBeat;
+          starGroup.visible = Math.max(starAppear, openEase) > 0.005;
           starGroup.scale.setScalar(starScale);
-          const treeStarY = STAR_Y + Math.sin(state.time * 1.4) * 0.08 + (1 - starAppear) * 2.4;
-          const galaxyStarY = 0.85 + Math.sin(state.time * 1.35) * 0.22;
+          const treeStarY = STAR_Y + Math.sin(state.time * 1.4) * 0.08 + aBass * 0.10 + (1 - starAppear) * 0.45;
+          const galaxyStarY = 0.85 + Math.sin(state.time * 1.35) * 0.22 + aBass * 0.14;
           starGroup.position.y = treeStarY + (galaxyStarY - treeStarY) * openEase;
-          starCoreMesh.rotation.y = state.time * (0.42 + openEase * 0.38);
+          starCoreMesh.rotation.y = state.time * (0.42 + openEase * 0.38) + aMid * 0.18;
           starCrossMesh.rotation.y = starCoreMesh.rotation.y + Math.PI * 0.5;
           starBaseCoil.visible = openEase < 0.65;
 
-          const starOpacity = Math.max(0.06 + 0.94 * starAppear, openEase);
+          const starOpacity = Math.max(starAppear, openEase);
           starMeshMat.uniforms.uOpacity.value = starOpacity;
           flareMat.uniforms.uOpacity.value = starOpacity;
           scMat.uniforms.uOpacity.value = starOpacity;
 
-          // Animate Opened-Tree Cosmic Christmas Galaxy Wonderland (Nebula, Tilted Rings, 3-Arm Milky Way, Floating Crystals, Shooting Stars)
+          // Animate Opened-Tree Cosmic Christmas Galaxy Wonderland (all elements pulse in music sync!)
           galaxyOpenGroup.visible = openEase > 0.005;
           if (galaxyOpenGroup.visible) {
             scatterNebulaMat.uniforms.uTime.value = state.time;
-            scatterNebulaMat.uniforms.uOpen.value = openEase;
+            scatterNebulaMat.uniforms.uOpen.value = openEase * (1.0 + aBass * 0.25);
             galaxyRingMat.uniforms.uTime.value = state.time;
-            galaxyRingMat.uniforms.uOpen.value = openEase;
+            galaxyRingMat.uniforms.uOpen.value = openEase * (0.92 + aHigh * 0.32);
             galaxyRingInner.rotation.z = 0.18 + state.time * 0.12;
             galaxyRingOuter.rotation.z = -0.22 - state.time * 0.085;
-            galaxyRingInner.scale.setScalar(0.35 + 0.65 * openEase);
-            galaxyRingOuter.scale.setScalar(0.35 + 0.65 * openEase);
+            galaxyRingInner.scale.setScalar((0.35 + 0.65 * openEase) * (1.0 + aBass * 0.08));
+            galaxyRingOuter.scale.setScalar((0.35 + 0.65 * openEase) * (1.0 + aMid * 0.07));
 
             galMat.uniforms.uTime.value = state.time;
             galMat.uniforms.uOpen.value = openEase;
+            galMat.uniforms.uAudioBass.value = aBass;
+            galMat.uniforms.uAudioMid.value = aMid;
+            galMat.uniforms.uAudioHigh.value = aHigh;
 
             galaxyCrystalMat.uniforms.uTime.value = state.time;
             galaxyCrystalMat.uniforms.uOpen.value = openEase;
             for (let ci = 0; ci < galaxyCrystalCount; ci++) {
               const cd = galaxyCrystalData[ci];
               const a = cd.ang + state.time * cd.orbitSpeed;
-              const r = cd.radius * (0.35 + 0.65 * openEase);
+              const r = cd.radius * (0.35 + 0.65 * openEase) * (1.0 + aBass * 0.06);
               tmpPosVec.set(
                 Math.cos(a) * r,
-                cd.yBase + Math.sin(state.time * cd.bobSpeed + cd.phase) * 0.45,
+                cd.yBase + Math.sin(state.time * cd.bobSpeed + cd.phase) * 0.45 + aMid * 0.28,
                 Math.sin(a) * r
               );
               _crysEuler.set(state.time * cd.spinSpeed + cd.phase, state.time * cd.spinSpeed * 0.7, cd.phase);
               _crysQuat.setFromEuler(_crysEuler);
-              const sc = cd.size * (0.2 + 0.8 * openEase);
+              const sc = cd.size * (0.2 + 0.8 * openEase) * (1.0 + aHigh * 0.35);
               tmpScaleVec.set(sc, sc * 1.45, sc);
               tmpMatrix.compose(tmpPosVec, _crysQuat, tmpScaleVec);
               galaxyCrystalInstMesh.setMatrixAt(ci, tmpMatrix);
@@ -8434,38 +9085,61 @@
             }
           }
 
-          // Update shared shader uniforms
+          // Update shared shader uniforms (including synchronized uRevealH, uBaseLay & 3-band Audio Rhythm!)
           skyMat.uniforms.uTime.value = state.time;
           bgStarMat.uniforms.uTime.value = state.time;
           treeTrunkMat.uniforms.uMorph.value = state.morph;
+          treeTrunkMat.uniforms.uRevealH.value = treeRevealH;
           pineCoreMat.uniforms.uTime.value = state.time;
           pineCoreMat.uniforms.uMorph.value = state.morph;
+          pineCoreMat.uniforms.uRevealH.value = treeRevealH;
           pineCoreMat.uniforms.uLightWave.value = lightWaveH;
           folMat.uniforms.uTime.value = state.time;
           folMat.uniforms.uMorph.value = state.morph;
+          folMat.uniforms.uRevealH.value = treeRevealH;
+          folMat.uniforms.uAudioBass.value = aBass;
+          folMat.uniforms.uAudioMid.value = aMid;
+          folMat.uniforms.uAudioHigh.value = aHigh;
           treeMat.uniforms.uTime.value = state.time;
           treeMat.uniforms.uMorph.value = state.morph;
+          treeMat.uniforms.uRevealH.value = treeRevealH;
+          treeMat.uniforms.uAudioBass.value = aBass;
+          treeMat.uniforms.uAudioMid.value = aMid;
+          treeMat.uniforms.uAudioHigh.value = aHigh;
           treeMat.uniforms.uLightWave.value = lightWaveH;
           ornMat.uniforms.uTime.value = state.time;
           ornMat.uniforms.uMorph.value = state.morph;
+          ornMat.uniforms.uRevealH.value = treeRevealH;
+          ornMat.uniforms.uAudioBass.value = aBass;
+          ornMat.uniforms.uAudioHigh.value = aHigh;
           ribMat.uniforms.uTime.value = state.time;
           ribMat.uniforms.uMorph.value = state.morph;
+          ribMat.uniforms.uRevealH.value = treeRevealH;
+          ribMat.uniforms.uAudioBass.value = aBass;
+          ribMat.uniforms.uAudioMid.value = aMid;
+          ribMat.uniforms.uAudioHigh.value = aHigh;
           satinRibbonMat.uniforms.uTime.value = state.time;
           satinRibbonMat.uniforms.uMorph.value = state.morph;
+          satinRibbonMat.uniforms.uRevealH.value = treeRevealH;
           starMeshMat.uniforms.uTime.value = state.time;
           flareMat.uniforms.uTime.value = state.time;
-          flareMat.uniforms.uIgniteFlash.value = starIgniteFlash;
+          flareMat.uniforms.uIgniteFlash.value = Math.max(starIgniteFlash, aBass * 0.28 + aHigh * 0.22);
           scMat.uniforms.uTime.value = state.time;
           floorMat.uniforms.uTime.value = state.time;
           floorMat.uniforms.uMorph.value = state.morph;
+          floorMat.uniforms.uBaseLay.value = baseLayVal;
+          floorMat.uniforms.uAudioBass.value = aBass;
           floorMat.uniforms.uShockwave.value = shockwavePos;
           reflMat.uniforms.uTime.value = state.time;
           reflMat.uniforms.uMorph.value = state.morph;
+          reflMat.uniforms.uBaseLay.value = baseLayVal;
+          reflMat.uniforms.uAudioBass.value = aBass;
+          reflMat.uniforms.uAudioHigh.value = aHigh;
           snowMat.uniforms.uTime.value = state.time;
           crystalSnowMat.uniforms.uTime.value = state.time;
 
-          // Animate 185 glossy 3D metallic baubles: nestled on tree <-> 64 jewel ornaments floating in zero-gravity galaxy orbit!
-          const baubleVis = state.morph > 0.32 || openEase > 0.01;
+          // Animate 185 glossy 3D metallic baubles: materialize tier-by-tier behind the twin rising stars <-> float in galaxy!
+          const baubleVis = (state.morph > 0.32 && treeRevealH > 0.01) || openEase > 0.01;
           baubleInstMesh.visible = baubleVis;
           if (baubleVis) {
             baubleMat.uniforms.uTime.value = state.time;
@@ -8474,7 +9148,9 @@
             baubleMat.uniforms.uOpacity.value = Math.max(treeBaubleOp, openEase * 0.92);
             for (let i = 0; i < baubleCount; i++) {
               const bd = baubleData[i];
-              const bt = Math.max(0, Math.min(1, (state.morph - 0.30 - bd.delay * 0.45) / 0.48));
+              const hNormB = Math.max(0, Math.min(1, (bd.pos.y - TREE_BASE_Y) / TREE_HEIGHT));
+              const revB = Math.max(0, Math.min(1, (treeRevealH - hNormB + 0.06) / 0.12));
+              const bt = Math.max(0, Math.min(1, (state.morph - 0.30 - bd.delay * 0.45) / 0.48)) * revB;
               const be = bt * bt * (3 - 2 * bt);
               const isGalaxyOrbiter = (i % 3 === 0);
 
@@ -8492,17 +9168,17 @@
                   ty + (gy - ty) * openEase,
                   tz + (gz - tz) * openEase
                 );
-                const sc = bd.radius * (be + (1.18 - be) * openEase);
+                const sc = bd.radius * (be + (1.18 - be) * openEase) * (1.0 + aBass * 0.22 + aHigh * 0.14);
                 tmpScaleVec.set(sc, sc, sc);
               } else {
-                const sc = bd.radius * be * (1.0 - openEase);
+                const sc = bd.radius * be * (1.0 - openEase) * (1.0 + aBass * 0.16);
                 const swirl = (1.0 - be) * 1.6;
                 const cs = Math.cos(swirl);
                 const sn = Math.sin(swirl);
-                const expand = 1.0 + (1.0 - be) * 0.55;
+                const expand = (1.0 + (1.0 - be) * 0.55) * (1.0 + aBass * 0.045);
                 tmpPosVec.set(
                   (bd.pos.x * cs - bd.pos.z * sn) * expand,
-                  bd.pos.y + Math.sin(state.time * 1.1 + i) * 0.015,
+                  bd.pos.y + Math.sin(state.time * 1.1 + i) * 0.015 + aBass * 0.04,
                   (bd.pos.x * sn + bd.pos.z * cs) * expand
                 );
                 tmpScaleVec.set(sc, sc, sc);
@@ -8513,10 +9189,10 @@
             baubleInstMesh.instanceMatrix.needsUpdate = true;
           }
 
-          // Animate 8 Sculpted 3D Christmas Gift Boxes: resting around trunk <-> zero-gravity enchanted floating presents in opened galaxy!
+          // Animate 8 Sculpted 3D Christmas Gift Boxes: bloom onto laid base <-> zero-gravity enchanted floating presents in opened galaxy!
           for (let i = 0; i < giftItems.length; i++) {
             const gi = giftItems[i];
-            const gt = Math.max(0, Math.min(1, (state.morph - 0.35 - gi.delay) / 0.55));
+            const gt = Math.max(0, Math.min(1, (state.morph - 0.35 - gi.delay) / 0.55)) * introGiftReveal;
             const ge = gt * gt * (3 - 2 * gt);
             const giftAlpha = Math.max(ge, openEase * 0.94);
             gi.group.visible = giftAlpha > 0.01;
@@ -8550,10 +9226,9 @@
             }
           }
 
-          // Balanced silky bloom (boosts slightly on meteor ignition, scatter peak & gentle music notes)
-          musicState.beatPulse = Math.max(0.0, musicState.beatPulse - dt * 1.9);
+          // Balanced silky bloom driven live by real-time audio bass & sleigh-bell treble!
           const transitionEnergy = Math.sin(state.morph * Math.PI);
-          compositeMat.uniforms.uBloomStrength.value = 0.66 + transitionEnergy * 0.22 + starIgniteFlash * 0.42 + musicState.beatPulse * 0.08;
+          compositeMat.uniforms.uBloomStrength.value = 0.64 + transitionEnergy * 0.22 + starIgniteFlash * 0.42 + aBass * 0.12 + aHigh * 0.10;
 
           // Update 3D Photo Particles (hanging ornaments on Christmas tree <-> floating 3D stardust cloud)
           if (photoParticles.length > 0) {

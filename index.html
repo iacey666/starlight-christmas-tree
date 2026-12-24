@@ -4177,16 +4177,16 @@
               float sp2 = pow(max(abs(dot(N, H2)), 0.0001), 18.0);
               float fres = pow(max(1.0 - abs(dot(N, V)), 0.0001), 2.2);
 
-              float ridgeGlow = exp(-length(vLocalPos.xy) * 1.45);
-              float pulse = 0.94 + 0.08 * sin(uTime * 2.6);
+              float ridgeGlow = exp(-length(vLocalPos.xy) * 1.85);
+              float pulse = 0.96 + 0.04 * sin(uTime * 2.2);
 
-              // Crisp 24K brushed champagne-gold bevel facets (high contrast between lit & shadow facets)
-              vec3 deepGold = vec3(0.68, 0.44, 0.09);
-              vec3 richGold = mix(vec3(1.0, 0.80, 0.28), uStarColor, 0.42);
-              vec3 brightHighlight = vec3(1.18, 1.08, 0.78);
+              // Rich sculpted 24K brushed antique-gold bevel facets (clear 3D contrast, zero whiteout glare!)
+              vec3 deepGold = vec3(0.36, 0.21, 0.04);
+              vec3 richGold = mix(vec3(0.78, 0.56, 0.14), uStarColor * 0.72, 0.35);
+              vec3 brightHighlight = vec3(0.95, 0.82, 0.46);
 
-              vec3 col = mix(deepGold, richGold, clamp(0.32 + 0.56 * d1 + 0.28 * d2, 0.0, 1.0));
-              col += brightHighlight * (sp1 * 0.72 + sp2 * 0.34 + fres * 0.42 + ridgeGlow * 0.28);
+              vec3 col = mix(deepGold, richGold, clamp(0.24 + 0.56 * d1 + 0.24 * d2, 0.0, 1.0));
+              col += brightHighlight * (sp1 * 0.34 + sp2 * 0.16 + fres * 0.18 + ridgeGlow * 0.10);
               gl_FragColor = vec4(col * pulse, uOpacity);
             }
           `
@@ -4217,8 +4217,8 @@
         starGroup.add(starCoreMesh);
         starGroup.add(starCrossMesh);
 
-        // 7b. Gentle Golden Starlight Aura Halo Behind the Solid 3D Star (never obscures the 5 points!)
-        const flareGeo = new THREE.PlaneGeometry(3.6, 3.6);
+        // 7b. Soft Subtle Golden Halo Behind the Solid 3D Star (restrained & warm, never blinding!)
+        const flareGeo = new THREE.PlaneGeometry(2.5, 2.5);
         const flareMat = new THREE.ShaderMaterial({
           transparent: true,
           depthWrite: false,
@@ -4255,25 +4255,23 @@
               float d = length(p);
               if (d > 1.0) discard;
 
-              float pulse = 0.90 + 0.12 * sin(uTime * 2.1) + uIgniteFlash * 1.45;
-              float core = exp(-d * d * 24.0) * (0.48 + uIgniteFlash * 1.4);
-              float corona = exp(-d * d * 4.8) * (0.34 + uIgniteFlash * 0.72) * pulse;
+              float pulse = 0.92 + 0.08 * sin(uTime * 2.0) + uIgniteFlash * 0.95;
+              float core = exp(-d * d * 20.0) * (0.16 + uIgniteFlash * 0.85);
+              float corona = exp(-d * d * 5.2) * (0.15 + uIgniteFlash * 0.42) * pulse;
 
-              // Delicate golden diffraction rays radiating softly behind the 5-pointed star
-              float rayV = exp(-abs(p.x) * 44.0) * exp(-abs(p.y) * 2.8) * 0.45;
-              float rayH = exp(-abs(p.y) * 44.0) * exp(-abs(p.x) * 3.0) * 0.38;
+              // Whisper-soft golden diffraction glint behind the 5-pointed star
+              float rayV = exp(-abs(p.x) * 44.0) * exp(-abs(p.y) * 3.4) * 0.16;
+              float rayH = exp(-abs(p.y) * 44.0) * exp(-abs(p.x) * 3.6) * 0.14;
 
               float ang = uTime * 0.14;
               mat2 rot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
               vec2 pr = rot * p;
               float d1 = abs(pr.x + pr.y) * 0.7071;
               float d2 = abs(pr.x - pr.y) * 0.7071;
-              float diag = (exp(-d1 * 36.0) + exp(-d2 * 36.0)) * exp(-d * 5.2) * 0.24;
+              float diag = (exp(-d1 * 38.0) + exp(-d2 * 38.0)) * exp(-d * 5.6) * 0.09;
 
-              float intensity = (core + corona + (rayV + rayH + diag) * pulse) * (1.0 - smoothstep(0.20, 1.0, d));
-              vec3 col = mix(uAccent, uStarColor, clamp(core + 0.45, 0.0, 1.0));
-              col = mix(col, vec3(1.0, 0.95, 0.80), clamp(core * 0.55, 0.0, 0.65));
-
+              float intensity = (core + corona + (rayV + rayH + diag) * pulse) * (1.0 - smoothstep(0.22, 1.0, d));
+              vec3 col = mix(uAccent * 0.85, uStarColor * 0.85, clamp(core + 0.45, 0.0, 1.0));
               gl_FragColor = vec4(col, intensity * uOpacity);
             }
           `
@@ -4341,8 +4339,8 @@
             void main() {
               float d = length(gl_PointCoord - 0.5) * 2.0;
               if (d > 1.0) discard;
-              float g = exp(-d * d * 6.5);
-              gl_FragColor = vec4(mix(uStarColor, vec3(1.0), g * 0.6) * g * 1.35, g * vAlpha * uOpacity);
+              float g = exp(-d * d * 7.5);
+              gl_FragColor = vec4(mix(uStarColor, vec3(1.0, 0.94, 0.78), g * 0.35) * g * 0.55, g * vAlpha * 0.62 * uOpacity);
             }
           `
         });
@@ -10207,7 +10205,7 @@
           satinRibbonMat.uniforms.uRevealH.value = treeRevealH;
           starMeshMat.uniforms.uTime.value = state.time;
           flareMat.uniforms.uTime.value = state.time;
-          flareMat.uniforms.uIgniteFlash.value = Math.max(starIgniteFlash, aBass * 0.28 + aHigh * 0.22);
+          flareMat.uniforms.uIgniteFlash.value = Math.max(starIgniteFlash, aBass * 0.08 + aHigh * 0.06);
           scMat.uniforms.uTime.value = state.time;
           floorMat.uniforms.uTime.value = state.time;
           floorMat.uniforms.uMorph.value = state.morph;
